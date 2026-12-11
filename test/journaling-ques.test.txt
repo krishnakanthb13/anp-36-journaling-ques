@@ -1,0 +1,45 @@
+Test Report - Journaling Questions (anp-36-journaling-ques)
+============================================================
+
+Metric              Result
+-------------------- ------------------------------
+Total test suites    12 passed
+Total tests          123
+Passed               123
+Failed               0
+Skipped              0
+Confidence Score     9/10
+Regression Coverage  Yes
+
+Run: node --experimental-vm-modules node_modules/jest/bin/jest.js anp-36-journaling-ques/test --verbose
+Raw output: journaling-ques.test.log | Markdown report: journaling-ques.test.md
+
+Suite breakdown (all passing):
+  constants.test.js           18 tests -- model catalog (legacy filtering), normalizeModel, 29-topic dropdown (31 options), resolve/pick-random, both prompt builders (injection stripping), schema/fields
+  security.test.js            16 tests -- sanitizeInline (collapse, control/bidi strip, surrogate-safe cap), trimText, escapeMarkdownInline, stripDangerousHtml blocklist, HTTPS + host guards
+  coerce.test.js              10 tests -- prompt-result normalization (empty = cancellation), count parsing/fallback/clamp
+  datetime.test.js             4 tests -- stamp padding, journal stamp shape
+  markdown.test.js             7 tests -- AI rendering (Q/Hint/A, renumbering, escaping), footer (verbatim stamp, Model line)
+  gemini.test.js              17 tests -- GeminiError, parseRetryAfter, retry predicates, extractText/describeError, request shape, HTTP/empty/blocked/network errors, retry + model fallback, structured normalization
+  geminiPlain.test.js          4 tests -- REST plain-text (single attempt, 4 safety categories, no schema), empty-response guard, missing key, HTTP failure
+  amplenote.test.js           17 tests -- API key handling, wrapper delegation/unavailable methods, alertFailure sanitization, setStatus safety, chunking, uuid validation, navigation false
+  journalOptions.test.js       6 tests -- prompt shape (4 inputs, 31 topic options), positional + label-keyed answers, cancellation, custom override, error propagation
+  journalReport.test.js       11 tests -- AI Report e2e (title/tag/footer/navigate/alerts), custom title, HTML stripping, cancel, missing key, prompt/generation/insert/navigation errors + rollback
+  aiJournalQuestions.test.js  11 tests -- AI Structured Report e2e (tagged JSON payload, rendering, slice-to-count, count clamp, Flash-Lite fallback label), cancel, missing key, invalid/empty JSON, rollback, navigation failure
+  journaling-ques.test.js      2 tests -- entry shape (exactly AI Report + AI Structured Report), flow wiring identity
+
+Regression coverage:
+  - Security W1: legacy flow uses first-party REST only; no SDK/dynamic import (geminiPlain shape test)
+  - Security W2: dangerous HTML stripped before insert (nested svg/script, onerror, javascript: URLs incl. parenthesized markdown links)
+  - Refactor empty guard: whitespace-only model response is a generation failure, never a footer-only note
+  - Footer stamp emitted verbatim (underscores not markdown-escaped)
+  - Prompt-injection: angle brackets stripped so custom topics cannot close the <journal_request> tag
+  - splitContentChunks append loop + surrogate-safe chunking (modularize-era bug)
+  - Empty prompt array/object treated as cancellation; absurd counts clamped to 20 before prompt
+  - app.navigate resolving false reported as saved-but-unopened, not completed
+  - Entry naming: both appOptions carry the AI prefix
+
+Known gaps (within the 9/10'):
+  - No real-timer timeout test (45s AbortController path covered indirectly via error mapping)
+  - reportNote exercised through both features rather than a dedicated unit file; api barrel covered via entry/features
+  - Live Gemini network never called; all fetch traffic is mocked
