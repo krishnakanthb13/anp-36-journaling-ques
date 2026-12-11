@@ -9,6 +9,7 @@ import {
   JOURNAL_QUESTIONS_SCHEMA,
   JOURNAL_TOPICS,
   RANDOM_TOPIC,
+  buildCompletionMessage,
   buildModelOptions,
   buildPlainJournalPrompt,
   buildStructuredJournalPrompt,
@@ -156,6 +157,25 @@ describe("resolveJournalTopic — Edge Cases", () => {
       },
     );
   });
+
+  it("maps host-echoed dropdown labels back to their values (regression: label leak)", () => {
+    // Label instead of value must still randomize, not become a "Random Topic" note.
+    expect(resolveJournalTopic("Random Topic", "", () => 0).id).toBe(
+      "self-reflection",
+    );
+    expect(resolveJournalTopic("Custom...", "", () => 0.999).id).toBe(
+      "day-review",
+    );
+    // A concrete option label maps to the catalog entry (id/topic/category).
+    expect(
+      resolveJournalTopic("Loneliness - Missing someone close", ""),
+    ).toEqual({
+      id: "loneliness",
+      topic: "Loneliness",
+      category: "Emotions",
+      situation: "Missing someone close",
+    });
+  });
 });
 
 describe("buildPlainJournalPrompt — Happy Path / Edge Cases", () => {
@@ -183,6 +203,12 @@ describe("buildPlainJournalPrompt — Happy Path / Edge Cases", () => {
     expect(
       buildPlainJournalPrompt({ topic: "X", numberOfQuestions: 7.9 }),
     ).toContain("[7]");
+  });
+
+  it("clamps an out-of-range count centrally in the prompt builder (regression)", () => {
+    expect(
+      buildPlainJournalPrompt({ topic: "X", numberOfQuestions: 999 }),
+    ).toContain("[20]");
   });
 
   it("appends the resolved situation so both flows generate from the same selection", () => {
@@ -278,7 +304,27 @@ describe("journalOutputTokenBudget — Happy Path / Edge Cases", () => {
     expect(journalOutputTokenBudget(5)).toBe(2048);
     expect(journalOutputTokenBudget(0)).toBe(2048);
     expect(journalOutputTokenBudget(10)).toBe(2312); // 512 + 10*180
-    expect(journalOutputTokenBudget(20)).toBe(4096); // ceiling
-    expect(journalOutputTokenBudget(100)).toBe(4096);
+    // 20 questions fit under the ceiling (512 + 20*180 = 4,112), so a
+    // max-size request is not silently capped below its estimate.
+    expect(journalOutputTokenBudget(20)).toBe(4112);
+    expect(journalOutputTokenBudget(100)).toBe(8192); // ceiling
+    expect(journalOutputTokenBudget(NaN)).toBe(2048);
+  });
+});
+
+describe("buildCompletionMessage — Happy Path / Edge Cases", () => {
+  it("uses the plain completion text when counts match or are unknown", () => {
+    expect(buildCompletionMessage(5, 5)).toContain(
+      "Operation has been Completed. You can start Journaling",
+    );
+    expect(buildCompletionMessage(undefined, 5)).toContain(
+      "Operation has been Completed. You can start Journaling",
+    );
+  });
+
+  it("surfaces a mismatch instead of hiding it (regression)", () => {
+    const message = buildCompletionMessage(3, 5);
+    expect(message).toContain("Gemini returned 3 of the 5 requested questions");
+    expect(message).toContain("The note was saved with what was generated");
   });
 });

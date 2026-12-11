@@ -78,4 +78,10 @@ describe("parseNumberOfQuestions — Edge Cases", () => {
     expect(parseNumberOfQuestions(20)).toBe(20);
     expect(parseNumberOfQuestions(0.5)).toBe(1);
   });
+
+  it("clamps a caller-supplied fallback too (regression)", () => {
+    expect(parseNumberOfQuestions("nope", 99)).toBe(20);
+    expect(parseNumberOfQuestions("nope", 0)).toBe(5);
+    expect(parseNumberOfQuestions("nope", NaN)).toBe(5);
+  });
 });

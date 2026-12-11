@@ -132,6 +132,8 @@ describe("generateContent — Happy Path", () => {
     expect(url).toBe(GEMINI_URL);
     expect(url).not.toContain("secret-key");
     expect(init.headers["x-goog-api-key"]).toBe("secret-key");
+    // Redirects must not be followed: the key header could be re-sent off-host.
+    expect(init.redirect).toBe("error");
     const sent = JSON.parse(init.body);
     expect(sent.contents).toEqual([{ role: "user", parts: [{ text: "hi" }] }]);
     expect(sent.safetySettings).toEqual(GEMINI_SAFETY_SETTINGS);
@@ -213,6 +215,22 @@ describe("generateContent — Error Handling", () => {
     });
   });
 
+  it("rejects a partial answer marked MAX_TOKENS even when text is present (regression: silent truncation)", async () => {
+    globalThis.fetch = mockFetch({
+      candidates: [
+        {
+          finishReason: "MAX_TOKENS",
+          content: { parts: [{ text: "- Q1: partial question" }] },
+        },
+      ],
+    });
+    await expect(
+      generateContent({ apiKey: "k", model: "m", prompt: "p" }),
+    ).rejects.toMatchObject({
+      message: expect.stringMatching(/token limit/),
+    });
+  });
+
   it("wraps network failures as status-0 GeminiErrors", async () => {
     globalThis.fetch = jest.fn().mockRejectedValue(new Error("socket hangup"));
     await expect(
@@ -289,6 +307,54 @@ describe("generateContentWithRetry — Happy Path / Error Handling", () => {
     expect(
       fetchMock.mock.calls.filter(([url]) => url.includes("dead-model")),
     ).toHaveLength(1);
+  });
+
+  it("retries a genuine HTTP 504 on the same model instead of skipping to fallback", async () => {
+    const fetchMock = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 504,
+        url: GEMINI_URL,
+        headers: { get: () => null },
+        json: async () => ({}),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        url: GEMINI_URL,
+        headers: { get: () => null },
+        json: async () => textBody("after gateway timeout"),
+      });
+    globalThis.fetch = fetchMock;
+
+    await expect(
+      generateContentWithRetry({
+        apiKey: "k",
+        models: ["m1"],
+        attempts: 2,
+        retryDelayMs: 1,
+        prompt: "p",
+      }),
+    ).resolves.toBe("after gateway timeout");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops at the overall deadline without walking remaining models", async () => {
+    const fetchMock = mockFetch(textBody("unused"));
+    globalThis.fetch = fetchMock;
+    await expect(
+      generateContentWithRetry({
+        apiKey: "k",
+        models: ["m1", "m2"],
+        totalTimeoutMs: 0,
+        retryDelayMs: 1,
+        prompt: "p",
+      }),
+    ).rejects.toMatchObject({
+      message: expect.stringMatching(/did not respond within/),
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("aborts immediately on hard failures and reports tried models after exhaustion", async () => {

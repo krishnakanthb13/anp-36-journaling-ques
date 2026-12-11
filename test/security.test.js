@@ -110,6 +110,27 @@ describe("stripDangerousHtml — Edge Cases", () => {
     expect(stripDangerousHtml(42)).toBe("");
     expect(stripDangerousHtml(null)).toBe("");
   });
+
+  it("strips a slash-separated event handler (regression: <img/onerror>)", () => {
+    expect(stripDangerousHtml("<img/onerror=alert(1)>")).toBe("<img>");
+  });
+
+  it("collapses tab-obfuscated schemes before matching (regression: java\\tscript)", () => {
+    expect(stripDangerousHtml("<a href='java\tscript:alert(1)'>x</a>")).toBe(
+      '<a href="#">x</a>',
+    );
+  });
+
+  it("neutralizes reference-style Markdown link definitions (regression)", () => {
+    expect(stripDangerousHtml("[x][ref]\n\n[ref]: javascript:alert(1)")).toBe(
+      "[x][ref]\n\n[ref]: #",
+    );
+  });
+
+  it("strips control/bidi/invisible characters while preserving line feeds", () => {
+    expect(stripDangerousHtml("a\u200Bb\u0000c\u202Ed")).toBe("abcd");
+    expect(stripDangerousHtml("line1\nline2")).toBe("line1\nline2");
+  });
 });
 
 describe("assertHttpsUrl — Happy Path / Error Handling", () => {

@@ -1,5 +1,6 @@
 import {
   appendJournalFooter,
+  countQuestionMarkers,
   renderAiJournalQuestions,
 } from "../lib/utils/markdown.js";
 
@@ -67,6 +68,17 @@ describe("renderAiJournalQuestions — Edge Cases", () => {
   });
 });
 
+describe("countQuestionMarkers — Happy Path / Edge Cases", () => {
+  it("counts recognized Q markers across bullet styles and punctuation", () => {
+    expect(countQuestionMarkers("- Q1: Who?\n- Q2: When?")).toBe(2);
+    expect(countQuestionMarkers("* Q1. Who?\n+ Q2) When?")).toBe(2);
+    expect(countQuestionMarkers("  - Q3 — spaced")).toBe(0); // em dash is not a separator
+    expect(countQuestionMarkers("no questions here")).toBe(0);
+    expect(countQuestionMarkers(null)).toBe(0);
+    expect(countQuestionMarkers(42)).toBe(0);
+  });
+});
+
 describe("appendJournalFooter — Happy Path", () => {
   it("records the full selection (category + situation) and appends Model only when given", () => {
     const withModel = appendJournalFooter("### Body", {
@@ -123,5 +135,54 @@ describe("appendJournalFooter — Edge Cases / Regression", () => {
     expect(
       appendJournalFooter("b", { numberOfQuestions: 1, stamp: "S" }),
     ).toContain("> Topic: Random Topic.");
+  });
+
+  it("records a Questions Returned line only when the count differs (regression: visible mismatch)", () => {
+    const mismatched = appendJournalFooter("body", {
+      topic: "X",
+      numberOfQuestions: 5,
+      returnedQuestions: 3,
+      stamp: "S",
+    });
+    expect(mismatched).toContain("> Number of Questions: 5.");
+    expect(mismatched).toContain("> Questions Returned: 3.");
+
+    const matched = appendJournalFooter("body", {
+      topic: "X",
+      numberOfQuestions: 3,
+      returnedQuestions: 3,
+      stamp: "S",
+    });
+    expect(matched).not.toContain("Questions Returned:");
+
+    const unknown = appendJournalFooter("body", {
+      topic: "X",
+      numberOfQuestions: 3,
+      stamp: "S",
+    });
+    expect(unknown).not.toContain("Questions Returned:");
+
+    // 0 means "unknown" (plain flow found no `- Qn:` markers), not a real
+    // zero-return: it must omit the line instead of printing a false `0`.
+    const zeroUnknown = appendJournalFooter("body", {
+      topic: "X",
+      numberOfQuestions: 5,
+      returnedQuestions: 0,
+      stamp: "S",
+    });
+    expect(zeroUnknown).not.toContain("Questions Returned:");
+  });
+
+  it("defaults a missing/non-finite requested count instead of rendering undefined", () => {
+    expect(appendJournalFooter("body", { topic: "X", stamp: "S" })).toContain(
+      "> Number of Questions: 5.",
+    );
+    expect(
+      appendJournalFooter("body", {
+        topic: "X",
+        numberOfQuestions: NaN,
+        stamp: "S",
+      }),
+    ).toContain("> Number of Questions: 5.");
   });
 });
