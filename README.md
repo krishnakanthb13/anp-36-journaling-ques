@@ -89,6 +89,10 @@ What is sent to Gemini: only the chosen topic/situation and question count (with
 
 Generated notes are titled with the resolved topic, tagged `-reports/-journal-ques`, and end with a provenance footer recording the full selection: topic, plus category and situation when a dropdown topic was picked (omitted for custom topics), number of questions, a `Journaling_Questions_YYMMDD_HHMMSS` stamp, and the model that answered (the selected model for **AI Report**; the actual, possibly fallback, model for **AI Report with Hints**). If writing the note fails, the empty note is rolled back (deleted) and the alert says whether cleanup succeeded.
 
+**Counts are never silently truncated.** The requested count is always recorded. The output-token budget scales with the request (so a 20-question request is not truncated at a fixed 2K limit), and a response the model marks `MAX_TOKENS` is treated as a failure rather than written as a short note. If the model returns a different number of questions than requested, the footer records `Questions Returned:` and the completion alert tells you (e.g. "Gemini returned 3 of the 5 requested questions") instead of hiding it. This is always exact for **AI Report with Hints**; for **AI Report** the returned count is inferred from its `- Qn:` markers when present — if no markers are recognizable, no `Questions Returned:` line is printed rather than a false `0`. A host that echoes dropdown labels instead of values is normalized, so `Random Topic` still randomizes rather than becoming a literal note title.
+
+`Random Topic` picks uniformly at random from the 29 catalog entries (`pickRandomJournalTopic`, injectable randomness for tests); it does not send a random word to the model.
+
 ## Technical Details
 
 - **Entry point** `journaling-ques.js` is a thin orchestrator: it imports the two feature runners and exports the `appOption` object (`AI Report`, `AI Report with Hints`) only.
@@ -96,8 +100,8 @@ Generated notes are titled with the resolved topic, tagged `-reports/-journal-qu
 - **`lib/api/`** — the only modules besides the entry point that may touch `app.*` or the network: `amplenote.js` (settings key, prompt/alert, note create/insert/delete/navigate, chunked inserts), `gemini.js` (first-party REST client for `generativelanguage.googleapis.com/v1beta` with timeouts, retries, HTTPS/host-pinned redirect checks, and structured-field normalization), and `geminiPlain.js` (single-attempt plain-text transport used by **AI Report**). No third-party runtime dependencies; both flows call the REST API directly.
 - **`lib/features/`** — `journalReport.js` (AI Report) and `aiJournalQuestions.js` (AI Report with Hints) share `journalOptions.js` (prompt collection) and `reportNote.js` (transactional note save with rollback). Dangerous HTML (`<script>`, event handlers, `javascript:` URLs, …) is blocklist-stripped from legacy model Markdown before insert.
 - **`lib/utils/`** — pure helpers: `security.js` (sanitizing/escaping, dangerous-HTML blocklist, HTTPS guards), `coerce.js` (prompt-result and count parsing), `datetime.js` (footer stamp), `markdown.js` (deterministic note rendering + footer).
-- **Build**: from the repo root, `node esbuild.js 36` bundles the entry point and its `lib/` imports into `build/journaling-ques.compiled.js` (37,850 bytes at last build), wrapped as an IIFE that returns the plugin object for the Amplenote runtime. Copy that file's contents into the plugin note's JavaScript code block.
-- **Tests**: `node --experimental-vm-modules node_modules/jest/bin/jest.js anp-36-journaling-ques/test` from the repo root — 12 suites, 125 tests, all passing (see [test report](test/journaling-ques.test.md)). Run Prettier/ESLint from inside this plugin folder; the repo-root `.gitignore` (`/anp-*/`) otherwise makes Prettier silently skip plugin files.
+- **Build**: from the repo root, `node esbuild.js 36` bundles the entry point and its `lib/` imports into `build/journaling-ques.compiled.js` (**41,946 bytes** at last build), wrapped as an IIFE that returns the plugin object for the Amplenote runtime. Copy that file's contents into the plugin note's JavaScript code block. This folder also has its own `package.json` (`npm test`, `npm run build`) mirroring the sibling plugins.
+- **Tests**: `node --experimental-vm-modules node_modules/jest/bin/jest.js anp-36-journaling-ques/test` from the repo root — **12 suites, 147 tests, all passing** (see [test report](test/journaling-ques.test.md)). Run Prettier/ESLint from inside this plugin folder; the repo-root `.gitignore` (`/anp-*/`) otherwise makes Prettier silently skip plugin files.
 - **Security**: see [SECURITY.md](SECURITY.md) for the audit, including the noted first-party-only network surface and the deferred dev-toolchain `glob`/Jest advisory (W4).
 
 ## API Reference & Documentation
@@ -105,11 +109,12 @@ Generated notes are titled with the resolved topic, tagged `-reports/-journal-qu
 - [CODE_DOCUMENTATION.md](CODE_DOCUMENTATION.md) — architecture, per-module specifications, error-handling/failure modes, and verification commands.
 - [DESIGN_PHILOSOPHY.md](DESIGN_PHILOSOPHY.md) — why the two flows, structured rendering, situation dropdown, minimum-data sending, first-party transports, and documented deferrals are designed the way they are.
 - [SECURITY.md](SECURITY.md) — security audit and remediation history.
-- [test/journaling-ques.test.md](test/journaling-ques.test.md) — test report (12 suites, 125 tests); raw output in `test/journaling-ques.test.log`.
+- [test/journaling-ques.test.md](test/journaling-ques.test.md) — test report (12 suites, 147 tests); raw output in `test/journaling-ques.test.log`.
+- [ds.md](ds.md) — code audit (bugs, edge cases, integrity, quality) and resolution status.
 
 ## Contributing & License
 
 - **Build**: from the repo root, `node esbuild.js 36` regenerates `build/journaling-ques.compiled.js`.
-- **Test**: from the repo root, `node --experimental-vm-modules node_modules/jest/bin/jest.js anp-36-journaling-ques/test` (125 tests). Add tests beside existing ones in `test/` for behaviour changes; never call the live Gemini API from tests (mock `fetch`).
+- **Test**: from the repo root, `node --experimental-vm-modules node_modules/jest/bin/jest.js anp-36-journaling-ques/test` (147 tests). Add tests beside existing ones in `test/` for behaviour changes; never call the live Gemini API from tests (mock `fetch`).
 - **Format/lint**: run Prettier (default width 80) and ESLint from inside this plugin folder — from the repo root, Prettier silently skips plugin files because of the root `.gitignore` (`/anp-*/`).
-- **License**: no `LICENSE` file is currently present in this plugin folder (or the repo root), so no open-source license terms are granted yet; treat as all-rights-reserved until a license file is added during release preparation.
+- **License**: GPL-3.0-or-later — see [LICENSE](LICENSE). `package.json` declares the same.
