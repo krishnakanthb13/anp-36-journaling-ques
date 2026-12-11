@@ -88,12 +88,14 @@ describe("runAiJournalQuestions (AI Report with Hints) — Happy Path", () => {
     expect(content).toContain("> Category: Emotions.");
     expect(content).toContain("> Situation: Missing someone close.");
     expect(content).toContain("> Model: gemini-3.8-flash.");
+    // 3 questions returned for a 5-question request: recorded, not hidden.
+    expect(content).toContain("> Questions Returned: 3.");
 
     expect(app.navigate).toHaveBeenCalledWith(
       "https://www.amplenote.com/notes/note-uuid",
     );
     expect(app.alert.mock.calls.at(-1)[0]).toContain(
-      "Operation has been Completed. You can start Journaling",
+      "Gemini returned 3 of the 5 requested questions",
     );
     expect(app.context.setStatus.mock.calls.map((c) => c[0])).toEqual([
       "Generating your journaling questions…",
@@ -114,6 +116,8 @@ describe("runAiJournalQuestions (AI Report with Hints) — Happy Path", () => {
     expect(content).toContain("- Q2: When is it worst?");
     expect(content).not.toContain("Q3:");
     expect(content).toContain("> Number of Questions: 2.");
+    // Sliced to the requested 2, so no mismatch line.
+    expect(content).not.toContain("Questions Returned:");
   });
 
   it("clamps an absurd requested count before it reaches the prompt (regression)", async () => {
@@ -245,5 +249,13 @@ describe("runAiJournalQuestions (AI Report with Hints) — Error Handling", () =
     expect(app.alert.mock.calls.at(-1)[0]).toContain(
       "AI Report with Hints saved, but the note could not be opened.",
     );
+  });
+
+  it("resolves instead of rejecting when the host alert is unavailable (regression)", async () => {
+    globalThis.fetch = mockFetchStructured();
+    const app = createMockApp({
+      alert: jest.fn().mockRejectedValue(new Error("alert gone")),
+    });
+    await expect(runAiJournalQuestions(app)).resolves.toBeUndefined();
   });
 });

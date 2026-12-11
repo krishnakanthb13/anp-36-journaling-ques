@@ -101,4 +101,13 @@ describe("collectJournalOptions — Error Handling", () => {
     });
     await expect(collectJournalOptions(app)).rejects.toThrow("prompt exploded");
   });
+
+  it("rejects an incomplete answer set instead of silently randomizing a topic (regression)", async () => {
+    const app = createMockApp({
+      prompt: jest.fn().mockResolvedValue(["gemini-3.8-flash"]),
+    });
+    await expect(collectJournalOptions(app)).rejects.toThrow(
+      /did not return a complete set of options/,
+    );
+  });
 });

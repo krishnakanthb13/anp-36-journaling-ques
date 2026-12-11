@@ -57,6 +57,9 @@ describe("runJournalReport (AI Report) — Happy Path", () => {
     expect(content).toContain("> Category: Emotions.");
     expect(content).toContain("> Situation: Missing someone close.");
     expect(content).toContain("> Number of Questions: 5.");
+    // The model returned 2 questions for a 5-question request: the mismatch is
+    // recorded in the footer rather than hidden.
+    expect(content).toContain("> Questions Returned: 2.");
     expect(content).toMatch(/> When: Journaling_Questions_\d{6}_\d{6}/);
     expect(content).toContain("> Model: gemini-3.8-flash.");
 
@@ -66,8 +69,13 @@ describe("runJournalReport (AI Report) — Happy Path", () => {
     const alerts = app.alert.mock.calls.map((c) => c[0]);
     expect(alerts[0]).toContain("Operation has started");
     expect(alerts.at(-1)).toContain(
-      "Operation has been Completed. You can start Journaling",
+      "Gemini returned 2 of the 5 requested questions",
     );
+    expect(app.context.setStatus.mock.calls.map((c) => c[0])).toEqual([
+      "Generating your journaling questions…",
+      "Saving your journaling questions…",
+      "",
+    ]);
 
     // REST plain-text transport: single call, no structured schema
     expect(globalThis.fetch).toHaveBeenCalledTimes(1);
@@ -109,6 +117,39 @@ describe("runJournalReport (AI Report) — Happy Path", () => {
     const content = app.insertNoteContent.mock.calls[0][1];
     expect(content).not.toContain("<script>");
     expect(content).toContain("- Q1: Who?");
+  });
+});
+
+describe("runJournalReport (AI Report) — count handling", () => {
+  it("uses the plain completion message and omits the returned line when the count matches", async () => {
+    globalThis.fetch = mockFetchText(PLAIN_BODY);
+    const app = createMockApp({
+      prompt: jest
+        .fn()
+        .mockResolvedValue(["gemini-3.8-flash", "loneliness", "", "2"]),
+    });
+    await runJournalReport(app);
+    const content = app.insertNoteContent.mock.calls[0][1];
+    expect(content).toContain("> Number of Questions: 2.");
+    expect(content).not.toContain("Questions Returned:");
+    expect(app.alert.mock.calls.at(-1)[0]).toContain(
+      "Operation has been Completed. You can start Journaling",
+    );
+  });
+
+  it("omits the returned line and mismatch alert when plain markers are unrecognized (regression: false zero)", async () => {
+    const markerless =
+      "### Loneliness\n\n**Who do you miss most?**\n\nSome reflective prose.";
+    globalThis.fetch = mockFetchText(markerless);
+    const app = createMockApp();
+    await runJournalReport(app);
+    const content = app.insertNoteContent.mock.calls[0][1];
+    expect(content).toContain("> Number of Questions: 5.");
+    expect(content).not.toContain("Questions Returned:");
+    expect(app.alert.mock.calls.at(-1)[0]).toContain(
+      "Operation has been Completed. You can start Journaling",
+    );
+    expect(app.alert.mock.calls.at(-1)[0]).not.toContain("returned 0 of");
   });
 });
 
@@ -202,5 +243,13 @@ describe("runJournalReport (AI Report) — Error Handling", () => {
     expect(app.alert.mock.calls.at(-1)[0]).toContain(
       "AI Report saved, but the note could not be opened.",
     );
+  });
+
+  it("resolves instead of rejecting when the host alert is unavailable (regression)", async () => {
+    globalThis.fetch = mockFetchText(PLAIN_BODY);
+    const app = createMockApp({
+      alert: jest.fn().mockRejectedValue(new Error("alert gone")),
+    });
+    await expect(runJournalReport(app)).resolves.toBeUndefined();
   });
 });

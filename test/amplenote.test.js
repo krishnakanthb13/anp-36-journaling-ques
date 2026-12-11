@@ -39,6 +39,19 @@ describe("getApiKey — Happy Path / Edge Cases", () => {
     expect(getApiKey({})).toBe("");
     expect(getApiKey(null)).toBe("");
   });
+
+  it("strips one matching surrounding quote pair (regression: pasted key)", () => {
+    expect(getApiKey({ settings: { "Gemini API Key": '"AIza-key"' } })).toBe(
+      "AIza-key",
+    );
+    expect(getApiKey({ settings: { "Gemini API Key": "'AIza-key'" } })).toBe(
+      "AIza-key",
+    );
+    // Mismatched quotes are left as-is.
+    expect(getApiKey({ settings: { "Gemini API Key": "\"AIza-key'" } })).toBe(
+      "\"AIza-key'",
+    );
+  });
 });
 
 describe("requireApiKey — Happy Path / Error Handling", () => {
@@ -159,6 +172,14 @@ describe("insertNoteContent / deleteNote — Happy Path / Error Handling", () =>
     );
     expect(app.insertNoteContent).not.toHaveBeenCalled();
     expect(app.deleteNote).not.toHaveBeenCalled();
+  });
+
+  it("rejects non-string content instead of forwarding it to the host", async () => {
+    const app = createMockApp();
+    await expect(insertNoteContent(app, "uuid-1", null)).rejects.toThrow(
+      /content must be a string/,
+    );
+    expect(app.insertNoteContent).not.toHaveBeenCalled();
   });
 
   it("chunks content larger than the insert limit", async () => {
