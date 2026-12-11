@@ -27,18 +27,20 @@ function escapeMarkdownInline(value) {
 }
 var DANGEROUS_TAG_PAIR = /<(script|iframe|object|embed|form|svg|math|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
 var DANGEROUS_TAG = /<\/?(script|iframe|object|embed|form|svg|math|style|link|meta|base|input|button|select|textarea|video|audio|source)\b[^>]*\/?>/gi;
-var EVENT_HANDLER_ATTR = /\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi;
+var EVENT_HANDLER_ATTR = /(?:\s|\/)+on\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi;
 var DANGEROUS_URL_ATTR = /(\b(?:href|src)\s*=\s*)(?:"\s*(?:javascript|vbscript|data)\s*:[^"]*"|'\s*(?:javascript|vbscript|data)\s*:[^']*'|(?:javascript|vbscript|data)\s*:[^\s>]+)/gi;
 var DANGEROUS_MARKDOWN_URL = /\]\(\s*(?:javascript|vbscript)\s*:[^\s]*\)/gi;
+var DANGEROUS_MARKDOWN_DEF = /^(\s{0,3}\[[^\]]+\]:\s*)(?:javascript|vbscript|data)\s*:[^\n]*$/gim;
+var UNSAFE_INLINE_CHARS = /[\u0000-\u0009\u000B-\u001F\u007F-\u009F\u200E\u200F\u2028-\u202E\u2066-\u2069]/g;
 function stripDangerousHtml(value) {
   if (typeof value !== "string") return "";
-  let cleaned = value;
+  let cleaned = value.replace(INVISIBLE_CHARS, "").replace(UNSAFE_INLINE_CHARS, "");
   for (let pass = 0; pass < 3; pass += 1) {
     const next = cleaned.replace(DANGEROUS_TAG_PAIR, "");
     if (next === cleaned) break;
     cleaned = next;
   }
-  return cleaned.replace(DANGEROUS_TAG, "").replace(EVENT_HANDLER_ATTR, "").replace(DANGEROUS_URL_ATTR, '$1"#"').replace(DANGEROUS_MARKDOWN_URL, "](#)");
+  return cleaned.replace(DANGEROUS_TAG, "").replace(EVENT_HANDLER_ATTR, "").replace(DANGEROUS_URL_ATTR, '$1"#"').replace(DANGEROUS_MARKDOWN_URL, "](#)").replace(DANGEROUS_MARKDOWN_DEF, "$1#");
 }
 function assertHttpsUrl(url) {
   let parsed;
@@ -92,6 +94,12 @@ var HINT_MAX_LENGTH = 300;
 var DEFAULT_TOPIC = "Random Topic";
 var DEFAULT_NUMBER_OF_QUESTIONS = 5;
 var MAX_NUMBER_OF_QUESTIONS = 20;
+function buildCompletionMessage(returnedQuestions, requestedQuestions) {
+  if (!Number.isFinite(returnedQuestions) || !Number.isFinite(requestedQuestions) || returnedQuestions === requestedQuestions) {
+    return COMPLETED_MESSAGE;
+  }
+  return `Operation has been Completed, but Gemini returned ${returnedQuestions} of the ${requestedQuestions} requested questions. The note was saved with what was generated. You can start Journaling / Answering the Questions on the mentioned topic.`;
+}
 var GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 var GEMINI_HOST = "generativelanguage.googleapis.com";
 var GEMINI_SAFETY_SETTINGS = [
@@ -158,9 +166,10 @@ var GEMINI_TEMPERATURE = 0.7;
 var GEMINI_MAX_OUTPUT_TOKENS = 2048;
 var GEMINI_BASE_OUTPUT_TOKEN_ESTIMATE = 512;
 var GEMINI_PER_QUESTION_TOKEN_ESTIMATE = 180;
-var GEMINI_MAX_OUTPUT_TOKENS_CEILING = 4096;
+var GEMINI_MAX_OUTPUT_TOKENS_CEILING = 8192;
 function journalOutputTokenBudget(numberOfQuestions) {
-  const estimate = GEMINI_BASE_OUTPUT_TOKEN_ESTIMATE + Math.max(0, numberOfQuestions) * GEMINI_PER_QUESTION_TOKEN_ESTIMATE;
+  const requested = Number.isFinite(numberOfQuestions) && numberOfQuestions > 0 ? Math.floor(numberOfQuestions) : 0;
+  const estimate = GEMINI_BASE_OUTPUT_TOKEN_ESTIMATE + requested * GEMINI_PER_QUESTION_TOKEN_ESTIMATE;
   return Math.min(
     GEMINI_MAX_OUTPUT_TOKENS_CEILING,
     Math.max(GEMINI_MAX_OUTPUT_TOKENS, estimate)
@@ -378,11 +387,23 @@ function buildTopicInputs() {
     }
   ];
 }
+function normalizeTopicSelection(selection) {
+  if (typeof selection !== "string") return selection;
+  const normalized = sanitizeInline(selection, TOPIC_MAX_LENGTH);
+  if (!normalized) return selection;
+  const match = buildTopicInputs()[0].options.find(
+    (option) => option.label === normalized
+  );
+  return match ? match.value : selection;
+}
 function resolveJournalTopic(selection, custom, random = Math.random) {
   const typed = sanitizeInline(custom, TOPIC_MAX_LENGTH);
   if (typed)
     return { id: CUSTOM_TOPIC, topic: typed, category: "", situation: "" };
-  const entry = JOURNAL_TOPICS.find((candidate) => candidate.id === selection);
+  const effectiveSelection = normalizeTopicSelection(selection);
+  const entry = JOURNAL_TOPICS.find(
+    (candidate) => candidate.id === effectiveSelection
+  );
   if (entry)
     return {
       id: entry.id,
@@ -390,7 +411,7 @@ function resolveJournalTopic(selection, custom, random = Math.random) {
       category: entry.category,
       situation: entry.situation
     };
-  const selected = sanitizeInline(selection, TOPIC_MAX_LENGTH);
+  const selected = sanitizeInline(effectiveSelection, TOPIC_MAX_LENGTH);
   if (selected && selected !== CUSTOM_TOPIC && selected !== RANDOM_TOPIC) {
     return { id: CUSTOM_TOPIC, topic: selected, category: "", situation: "" };
   }
@@ -408,7 +429,12 @@ function sanitizeForPrompt(value, maxLength) {
 function promptTopicAndCount({ topic, numberOfQuestions }) {
   return {
     safeTopic: sanitizeForPrompt(topic, TOPIC_MAX_LENGTH) || DEFAULT_TOPIC,
-    count: Number.isFinite(numberOfQuestions) && numberOfQuestions > 0 ? Math.floor(numberOfQuestions) : DEFAULT_NUMBER_OF_QUESTIONS
+    // Clamp centrally so every prompt path (not just the UI parse path) is
+    // bounded, even if a caller passes an out-of-range count directly.
+    count: Number.isFinite(numberOfQuestions) && numberOfQuestions > 0 ? Math.min(
+      MAX_NUMBER_OF_QUESTIONS,
+      Math.max(1, Math.floor(numberOfQuestions))
+    ) : DEFAULT_NUMBER_OF_QUESTIONS
   };
 }
 function buildPlainJournalPrompt({
@@ -489,7 +515,8 @@ var JOURNAL_QUESTIONS_FIELDS = {
 var MISSING_API_KEY_MESSAGE = 'No Gemini API key found. Add a "Gemini API Key" setting to this plugin note (get one at https://aistudio.google.com/app/apikey), then try again.';
 function getApiKey(app) {
   const value = app?.settings?.[SETTING_API_KEY];
-  return typeof value === "string" ? value.trim() : "";
+  if (typeof value !== "string") return "";
+  return value.trim().replace(/^(["'])(.*)\1$/, "$2").trim();
 }
 async function requireApiKey(app) {
   const apiKey = getApiKey(app);
@@ -532,8 +559,11 @@ async function insertNoteContent(app, uuid, content) {
   if (typeof uuid !== "string" || !uuid.trim()) {
     throw new Error("Cannot insert content: missing target note UUID.");
   }
+  if (typeof content !== "string") {
+    throw new Error("Cannot insert content: content must be a string.");
+  }
   const insert = requireAppMethod(app, "insertNoteContent");
-  if (typeof content !== "string" || content.length <= NOTE_CONTENT_CHUNK_SIZE) {
+  if (content.length <= NOTE_CONTENT_CHUNK_SIZE) {
     return insert({ uuid }, content, { atEnd: true });
   }
   for (const chunk of splitContentChunks(content, NOTE_CONTENT_CHUNK_SIZE)) {
@@ -640,10 +670,12 @@ function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 function timeoutError(timeoutMs) {
-  return new GeminiError(
+  const error = new GeminiError(
     `Gemini did not respond within ${Math.round(timeoutMs / MS_PER_SECOND)}s. Try again or pick a faster model.`,
     504
   );
+  error.timedOut = true;
+  return error;
 }
 function withTimeout(promise, timeoutMs, onTimeout) {
   let timer;
@@ -706,7 +738,11 @@ async function generateContent({
           safetySettings: GEMINI_SAFETY_SETTINGS,
           generationConfig
         }),
-        signal: controller.signal
+        signal: controller.signal,
+        // Do not follow redirects: `fetch` can re-send the custom
+        // `x-goog-api-key` header to a redirect target before the post-response
+        // host check runs. Erroring on redirect keeps the key on the pinned host.
+        redirect: "error"
       });
     } catch (err) {
       if (err?.name === "AbortError") throw timeoutError(safeTimeoutMs);
@@ -758,6 +794,10 @@ async function generateContent({
       );
     }
     const text = extractText(data);
+    const finishReason = data?.candidates?.[0]?.finishReason;
+    if (finishReason === "MAX_TOKENS") {
+      throw new GeminiError(describeEmptyResponse(data), response.status);
+    }
     if (!text) {
       throw new GeminiError(describeEmptyResponse(data), response.status);
     }
@@ -781,12 +821,12 @@ async function generateContentWithRetry({
   const attemptsPerModel = Number.isFinite(attempts) && attempts > 0 ? Math.floor(attempts) : 1;
   const deadline = Date.now() + totalTimeoutMs;
   let lastError = null;
-  for (const model of models) {
+  outer: for (const model of models) {
     for (let attempt = 1; attempt <= attemptsPerModel; attempt += 1) {
       const remaining = deadline - Date.now();
       if (remaining <= 0) {
         lastError = lastError ?? timeoutError(totalTimeoutMs);
-        break;
+        break outer;
       }
       try {
         const text = await generateContent({
@@ -798,7 +838,7 @@ async function generateContentWithRetry({
         return text;
       } catch (err) {
         lastError = err;
-        if (warrantsModelFallback(err) || err.status === 504) break;
+        if (warrantsModelFallback(err) || err?.timedOut) break;
         if (!isRetryable(err)) throw err;
         const hasAnotherAttempt = attempt < attemptsPerModel;
         if (hasAnotherAttempt) {
@@ -936,15 +976,32 @@ function renderAiJournalQuestions({ intro, questions, topic }) {
   if (blocks.length) sections.push(blocks.join("\n\n"));
   return sections.join("\n\n");
 }
-function appendJournalFooter(body, { topic, category, situation, numberOfQuestions, stamp, model }) {
+function countQuestionMarkers(markdown) {
+  if (typeof markdown !== "string") return 0;
+  const matches = markdown.match(/^\s*[-*+]\s*Q\d+\s*[:.)]/gim);
+  return matches ? matches.length : 0;
+}
+function appendJournalFooter(body, {
+  topic,
+  category,
+  situation,
+  numberOfQuestions,
+  returnedQuestions,
+  stamp,
+  model
+}) {
   const subject = escapeMarkdownInline(trimText(topic) || DEFAULT_TOPIC);
+  const requested = Number.isFinite(numberOfQuestions) && numberOfQuestions > 0 ? Math.floor(numberOfQuestions) : DEFAULT_NUMBER_OF_QUESTIONS;
   const lines = ["", `> Topic: ${subject}.`];
   if (trimText(category))
     lines.push(`> Category: ${escapeMarkdownInline(trimText(category))}.`);
   if (trimText(situation))
     lines.push(`> Situation: ${escapeMarkdownInline(trimText(situation))}.`);
+  lines.push(`> Number of Questions: ${requested}.`);
+  if (Number.isFinite(returnedQuestions) && returnedQuestions > 0 && returnedQuestions !== requested) {
+    lines.push(`> Questions Returned: ${returnedQuestions}.`);
+  }
   lines.push(
-    `> Number of Questions: ${numberOfQuestions}.`,
     // The stamp is internally generated (`Journaling_Questions_YYMMDD_HHMMSS`), so it
     // is emitted verbatim, exactly as the original plugin wrote it.
     `> When: ${trimText(stamp)}`
@@ -975,8 +1032,9 @@ function normalizePromptResult(result, inputs = []) {
   return [result];
 }
 function parseNumberOfQuestions(value, fallback = DEFAULT_NUMBER_OF_QUESTIONS) {
+  const safeFallback = Number.isFinite(fallback) && fallback > 0 ? Math.min(MAX_NUMBER_OF_QUESTIONS, Math.max(1, Math.floor(fallback))) : DEFAULT_NUMBER_OF_QUESTIONS;
   const parsed = Number(typeof value === "string" ? value.trim() : value);
-  if (!Number.isFinite(parsed) || parsed <= 0) return fallback;
+  if (!Number.isFinite(parsed) || parsed <= 0) return safeFallback;
   return Math.min(MAX_NUMBER_OF_QUESTIONS, Math.max(1, Math.floor(parsed)));
 }
 
@@ -1000,6 +1058,11 @@ async function collectJournalOptions(app) {
   const values = normalizePromptResult(result, inputs);
   if (!values) return null;
   const [model, topicSelection, customTopic, numberOfQuestions] = values;
+  if (model == null || topicSelection == null && customTopic == null) {
+    throw new Error(
+      "The journaling prompt did not return a complete set of options."
+    );
+  }
   return {
     model: normalizeModel(model),
     topic: resolveJournalTopic(topicSelection, customTopic),
@@ -1036,6 +1099,16 @@ async function saveReportNote(app, { title, markdown, noun }) {
 
 // anp-36-journaling-ques/lib/features/aiJournalQuestions.js
 async function runAiJournalQuestions(app) {
+  try {
+    await performAiJournalQuestions(app);
+  } catch (err) {
+    try {
+      await alertFailure(app, "AI Report with Hints could not complete.", err);
+    } catch {
+    }
+  }
+}
+async function performAiJournalQuestions(app) {
   const apiKey = await requireApiKey(app);
   if (!apiKey) return;
   let options;
@@ -1080,6 +1153,7 @@ async function runAiJournalQuestions(app) {
   }
   const modelLabel = modelUsed !== options.model ? `${modelUsed} (fallback from ${options.model})` : modelUsed;
   const questions = fields.questions.slice(0, options.numberOfQuestions);
+  const returnedQuestions = questions.length;
   const markdown = appendJournalFooter(
     renderAiJournalQuestions({
       intro: fields.intro,
@@ -1091,6 +1165,7 @@ async function runAiJournalQuestions(app) {
       category: options.topic.category,
       situation: options.topic.situation,
       numberOfQuestions: options.numberOfQuestions,
+      returnedQuestions,
       stamp: buildJournalStamp(),
       model: modelLabel
     }
@@ -1113,11 +1188,25 @@ async function runAiJournalQuestions(app) {
     );
     return;
   }
-  await alert(app, COMPLETED_MESSAGE, { preface: PLUGIN_NAME });
+  await alert(
+    app,
+    buildCompletionMessage(returnedQuestions, options.numberOfQuestions),
+    { preface: PLUGIN_NAME }
+  );
 }
 
 // anp-36-journaling-ques/lib/features/journalReport.js
 async function runJournalReport(app) {
+  try {
+    await performJournalReport(app);
+  } catch (err) {
+    try {
+      await alertFailure(app, "AI Report could not complete.", err);
+    } catch {
+    }
+  }
+}
+async function performJournalReport(app) {
   const apiKey = await requireApiKey(app);
   if (!apiKey) return;
   let options;
@@ -1132,6 +1221,7 @@ async function runJournalReport(app) {
     return;
   }
   await alert(app, STARTED_MESSAGE, { preface: PLUGIN_NAME });
+  setStatus(app, "Generating your journaling questions\u2026");
   let body;
   try {
     body = await generatePlainText({
@@ -1145,22 +1235,28 @@ async function runJournalReport(app) {
       })
     });
   } catch (err) {
+    setStatus(app, "");
     await alertFailure(app, "Journaling questions generation failed.", err);
     return;
   }
-  const markdown = appendJournalFooter(stripDangerousHtml(body), {
+  const safeBody = stripDangerousHtml(body);
+  const returnedQuestions = countQuestionMarkers(safeBody);
+  const markdown = appendJournalFooter(safeBody, {
     topic: options.topic.topic,
     category: options.topic.category,
     situation: options.topic.situation,
     numberOfQuestions: options.numberOfQuestions,
+    returnedQuestions,
     stamp: buildJournalStamp(),
     model: options.model
   });
+  setStatus(app, "Saving your journaling questions\u2026");
   const uuid = await saveReportNote(app, {
     title: options.topic.topic,
     markdown,
     noun: "AI report"
   });
+  setStatus(app, "");
   if (!uuid) return;
   try {
     await openNote(app, uuid);
@@ -1172,7 +1268,12 @@ async function runJournalReport(app) {
     );
     return;
   }
-  await alert(app, COMPLETED_MESSAGE, { preface: PLUGIN_NAME });
+  const actualCount = returnedQuestions > 0 ? returnedQuestions : options.numberOfQuestions;
+  await alert(
+    app,
+    buildCompletionMessage(actualCount, options.numberOfQuestions),
+    { preface: PLUGIN_NAME }
+  );
 }
 
 // anp-36-journaling-ques/journaling-ques.js
