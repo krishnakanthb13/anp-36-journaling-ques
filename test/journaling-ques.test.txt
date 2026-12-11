@@ -4,8 +4,8 @@ Test Report - Journaling Questions (anp-36-journaling-ques)
 Metric              Result
 -------------------- ------------------------------
 Total test suites    12 passed
-Total tests          123
-Passed               123
+Total tests          125
+Passed               125
 Failed               0
 Skipped              0
 Confidence Score     9/10
@@ -15,13 +15,13 @@ Run: node --experimental-vm-modules node_modules/jest/bin/jest.js anp-36-journal
 Raw output: journaling-ques.test.log | Markdown report: journaling-ques.test.md
 
 Suite breakdown (all passing):
-  constants.test.js           18 tests -- model catalog (legacy filtering), normalizeModel, 29-topic dropdown (31 options), resolve/pick-random, both prompt builders (injection stripping), schema/fields
+  constants.test.js           20 tests -- model catalog (legacy filtering), normalizeModel, 29-topic dropdown (31 options), resolve/pick-random, both prompt builders (situation clause, injection stripping), shared token budget, schema/fields
   security.test.js            16 tests -- sanitizeInline (collapse, control/bidi strip, surrogate-safe cap), trimText, escapeMarkdownInline, stripDangerousHtml blocklist, HTTPS + host guards
   coerce.test.js              10 tests -- prompt-result normalization (empty = cancellation), count parsing/fallback/clamp
   datetime.test.js             4 tests -- stamp padding, journal stamp shape
   markdown.test.js             7 tests -- AI rendering (Q/Hint/A, renumbering, escaping), footer (verbatim stamp, Model line)
   gemini.test.js              17 tests -- GeminiError, parseRetryAfter, retry predicates, extractText/describeError, request shape, HTTP/empty/blocked/network errors, retry + model fallback, structured normalization
-  geminiPlain.test.js          4 tests -- REST plain-text (single attempt, 4 safety categories, no schema), empty-response guard, missing key, HTTP failure
+  geminiPlain.test.js          4 tests -- REST plain-text (single attempt, 4 safety categories, no schema, budget forwarding), empty-response guard, missing key, HTTP failure
   amplenote.test.js           17 tests -- API key handling, wrapper delegation/unavailable methods, alertFailure sanitization, setStatus safety, chunking, uuid validation, navigation false
   journalOptions.test.js       6 tests -- prompt shape (4 inputs, 31 topic options), positional + label-keyed answers, cancellation, custom override, error propagation
   journalReport.test.js       11 tests -- AI Report e2e (title/tag/footer/navigate/alerts), custom title, HTML stripping, cancel, missing key, prompt/generation/insert/navigation errors + rollback
