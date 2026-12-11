@@ -15,7 +15,7 @@ appOption["AI Report with Hints"] → runAiJournalQuestions     (structured flow
   AI Report with Hints: buildStructuredJournalPrompt (tagged JSON)
                                                    ──► generateStructuredFields (REST + JSON schema,
                                                        retry + Flash-Lite fallback chain)
-                                                   ──► renderAiJournalQuestions ──► footer (+Model) ──► saveReportNote
+                                                   ──► renderAiJournalQuestions ──► footer (Model) ──► saveReportNote
                                       │
         saveReportNote: createNote(topic, [-reports/-journal-ques]) ──► insertNoteContent ──► openNote
                         (insert failure ⇒ delete the just-created note, then alert)
@@ -42,17 +42,17 @@ The only module besides the entry point that touches `app.*`. `getApiKey` type-c
 First-party REST client (shared shape with anp-30/anp-35): HTTPS pre-flight assertion, host-pinned redirect verification, `AbortController` timeout covering the body read, `Retry-After`-aware retries on 429/5xx/network with per-model attempts and Flash-Lite fallback on 404/model-not-found, sanitized error mapping, and `generateStructuredFields()` — `responseMimeType: application/json` + schema, fence-tolerant JSON parsing, per-field single-line sanitizing/caps, empty-question filtering, and a required-field non-empty guard.
 
 ### 2.5 `lib/api/geminiPlain.js`
-Single-attempt plain-text transport for **AI Report**: delegates to `generateContent()` (no schema, no retry/fallback — original single-attempt semantics) and rejects empty/whitespace responses so a blank body can never become a footer-only note. It replaced a dynamically imported third-party SDK (unpinned `esm.run` URL) in the security remediation; see `SECURITY.md`.
+Single-attempt plain-text transport for **AI Report**: delegates to `generateContent()` (no schema, no retry/fallback — original single-attempt semantics) with the caller's shared scaled output-token budget, and rejects empty/whitespace responses so a blank body can never become a footer-only note. It replaced a dynamically imported third-party SDK (unpinned `esm.run` URL) in the security remediation; see `SECURITY.md`.
 
 ### 2.6 `lib/features/`
 - `journalOptions.js` — shared prompt collection: model select (anp-30 catalog), topic dropdown + custom override, question count (parsed/clamped 1–20, default 5). Returns `null` on cancellation (including empty host answers).
-- `journalReport.js` — AI Report: plain prompt → REST text → `stripDangerousHtml()` blocklist → original footer (no Model line) → shared save.
+- `journalReport.js` — AI Report: plain prompt (topic + situation when a dropdown topic was picked) → REST text with the shared scaled token budget → `stripDangerousHtml()` blocklist → footer including the selected `Model:` line → shared save.
 - `aiJournalQuestions.js` — AI Report with Hints: tagged-JSON prompt → structured fields (user's model first, then Flash-Lite chain) → slice to requested count → deterministic render → footer with actual model (fallback annotated) → shared save. Status messages bracket generation/save and are always cleared.
 - `reportNote.js` — transactional save shared by both flows: create → insert → on failure delete the just-created note and alert whether rollback succeeded. Existing notes are never touched.
 
 ### 2.7 `lib/utils/`
 - `security.js` — `sanitizeInline` (newline collapse, control/bidi/invisible stripping, code-point-safe truncation), `escapeMarkdownInline` (Markdown/HTML neutralization incl. block-starter escaping), `stripDangerousHtml` (heuristic blocklist: paired dangerous elements with contents, standalone dangerous tags, `on…` attributes, dangerous `href`/`src` and Markdown `javascript:`/`vbscript:` URLs; benign prose angle brackets pass through), HTTPS/redirect guards.
-- `markdown.js` — deterministic structured rendering (`### Topic`, intro, `- Qn:` / nested `- Hint:` / `- An:` groups matching the original Q/A shape) and the provenance footer (original `Topic:`/`Number of Questions:`/`When:` lines verbatim — stamp emitted unescaped — plus `Category:`/`Situation:` lines recording the full dropdown selection when a catalog topic was picked, and an optional `Model:` line for the with-hints flow).
+- `markdown.js` — deterministic structured rendering (`### Topic`, intro, `- Qn:` / nested `- Hint:` / `- An:` groups matching the original Q/A shape) and the provenance footer (original `Topic:`/`Number of Questions:`/`When:` lines verbatim — stamp emitted unescaped — plus `Category:`/`Situation:` lines recording the full dropdown selection when a catalog topic was picked, and a `Model:` line in both flows — the selected model for AI Report, the actual answering model (fallback annotated) for AI Report with Hints).
 - `coerce.js` — `normalizePromptResult` (array / label-keyed / primitive host answers; empty = cancellation) and `parseNumberOfQuestions` (fallback + clamp).
 - `datetime.js` — local `YYMMDD_HHMMSS` stamp and the original `Journaling_Questions_…` footer stamp.
 
@@ -74,7 +74,7 @@ Model output is never trusted as structure: structured fields are single-lined a
 
 ## 4. Test Suite & Verification
 
-12 Jest suites, 123 tests, all passing (see [test report](test/journaling-ques.test.md); raw output in `test/journaling-ques.test.log`):
+12 Jest suites, 125 tests, all passing (see [test report](test/journaling-ques.test.md); raw output in `test/journaling-ques.test.log`):
 
 ```
 node --experimental-vm-modules node_modules/jest/bin/jest.js anp-36-journaling-ques/test --verbose
@@ -82,4 +82,4 @@ node --experimental-vm-modules node_modules/jest/bin/jest.js anp-36-journaling-q
 
 Coverage by module: constants (catalog, topics, resolvers, both prompt builders incl. injection stripping), security (sanitizers, blocklist, HTTPS guards), coerce, datetime, markdown (rendering/footer regressions), Gemini REST (request shape, error mapping, retry/fallback, structured normalization), plain transport, Amplenote wrappers (key handling, chunking, uuid guards, navigation), shared options, both feature flows end-to-end with mocked `app`/`fetch` (including rollback and fallback-label cases), and the entry point (exactly the two AI-named options). Known gaps: no real-timer timeout test and no live-network calls (all fetch traffic mocked).
 
-Build: `node esbuild.js 36` from the repo root produces the IIFE bundle at `build/journaling-ques.compiled.js` (37,449 bytes at last build). Format/lint from inside this folder (`prettier --write` at default width 80, `eslint` on entry + `lib/` + `test/`) — running Prettier from the repo root silently skips plugin files due to the root `.gitignore` (`/anp-*/`).
+Build: `node esbuild.js 36` from the repo root produces the IIFE bundle at `build/journaling-ques.compiled.js` (37,850 bytes at last build). Format/lint from inside this folder (`prettier --write` at default width 80, `eslint` on entry + `lib/` + `test/`) — running Prettier from the repo root silently skips plugin files due to the root `.gitignore` (`/anp-*/`).

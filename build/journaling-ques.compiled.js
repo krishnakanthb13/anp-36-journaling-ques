@@ -159,6 +159,13 @@ var GEMINI_MAX_OUTPUT_TOKENS = 2048;
 var GEMINI_BASE_OUTPUT_TOKEN_ESTIMATE = 512;
 var GEMINI_PER_QUESTION_TOKEN_ESTIMATE = 180;
 var GEMINI_MAX_OUTPUT_TOKENS_CEILING = 4096;
+function journalOutputTokenBudget(numberOfQuestions) {
+  const estimate = GEMINI_BASE_OUTPUT_TOKEN_ESTIMATE + Math.max(0, numberOfQuestions) * GEMINI_PER_QUESTION_TOKEN_ESTIMATE;
+  return Math.min(
+    GEMINI_MAX_OUTPUT_TOKENS_CEILING,
+    Math.max(GEMINI_MAX_OUTPUT_TOKENS, estimate)
+  );
+}
 var GEMINI_TIMEOUT_MS = 45e3;
 var GEMINI_TOTAL_TIMEOUT_MS = 9e4;
 var MS_PER_SECOND = 1e3;
@@ -404,12 +411,18 @@ function promptTopicAndCount({ topic, numberOfQuestions }) {
     count: Number.isFinite(numberOfQuestions) && numberOfQuestions > 0 ? Math.floor(numberOfQuestions) : DEFAULT_NUMBER_OF_QUESTIONS
   };
 }
-function buildPlainJournalPrompt({ topic, numberOfQuestions }) {
+function buildPlainJournalPrompt({
+  topic,
+  situation,
+  numberOfQuestions
+}) {
   const { safeTopic, count } = promptTopicAndCount({
     topic,
     numberOfQuestions
   });
-  return `Give me [${count}] Questions to Journal on the Topic: ${safeTopic}.
+  const safeSituation = sanitizeForPrompt(situation, SITUATION_MAX_LENGTH);
+  const situationClause = safeSituation ? ` (${safeSituation})` : "";
+  return `Give me [${count}] Questions to Journal on the Topic: ${safeTopic}${situationClause}.
 Final out put should be in a Markdown Formatted and the content should guide the user to navigate through the Topic mentioned.
 Eg: (### Heading
 - Q1: XYZ?
@@ -873,8 +886,18 @@ async function generateStructuredFields({
 }
 
 // anp-36-journaling-ques/lib/api/geminiPlain.js
-async function generatePlainText({ apiKey, model, prompt: prompt2 }) {
-  const text = await generateContent({ apiKey, model, prompt: prompt2 });
+async function generatePlainText({
+  apiKey,
+  model,
+  prompt: prompt2,
+  maxOutputTokens
+}) {
+  const text = await generateContent({
+    apiKey,
+    model,
+    prompt: prompt2,
+    maxOutputTokens
+  });
   if (typeof text !== "string" || !text.trim()) {
     throw new Error(
       "Gemini returned an empty response. Try again or pick a different topic/model."
@@ -1012,13 +1035,6 @@ async function saveReportNote(app, { title, markdown, noun }) {
 }
 
 // anp-36-journaling-ques/lib/features/aiJournalQuestions.js
-function outputTokenBudget(numberOfQuestions) {
-  const estimate = GEMINI_BASE_OUTPUT_TOKEN_ESTIMATE + Math.max(0, numberOfQuestions) * GEMINI_PER_QUESTION_TOKEN_ESTIMATE;
-  return Math.min(
-    GEMINI_MAX_OUTPUT_TOKENS_CEILING,
-    Math.max(GEMINI_MAX_OUTPUT_TOKENS, estimate)
-  );
-}
 async function runAiJournalQuestions(app) {
   const apiKey = await requireApiKey(app);
   if (!apiKey) return;
@@ -1044,7 +1060,7 @@ async function runAiJournalQuestions(app) {
     fields = await generateStructuredFields({
       apiKey,
       models,
-      maxOutputTokens: outputTokenBudget(options.numberOfQuestions),
+      maxOutputTokens: journalOutputTokenBudget(options.numberOfQuestions),
       fields: JOURNAL_QUESTIONS_FIELDS,
       responseSchema: JOURNAL_QUESTIONS_SCHEMA,
       requiredField: "questions",
@@ -1121,8 +1137,10 @@ async function runJournalReport(app) {
     body = await generatePlainText({
       apiKey,
       model: options.model,
+      maxOutputTokens: journalOutputTokenBudget(options.numberOfQuestions),
       prompt: buildPlainJournalPrompt({
         topic: options.topic.topic,
+        situation: options.topic.situation,
         numberOfQuestions: options.numberOfQuestions
       })
     });
@@ -1135,7 +1153,8 @@ async function runJournalReport(app) {
     category: options.topic.category,
     situation: options.topic.situation,
     numberOfQuestions: options.numberOfQuestions,
-    stamp: buildJournalStamp()
+    stamp: buildJournalStamp(),
+    model: options.model
   });
   const uuid = await saveReportNote(app, {
     title: options.topic.topic,
