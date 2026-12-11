@@ -1,0 +1,121 @@
+import {
+  appendJournalFooter,
+  renderAiJournalQuestions,
+} from "../lib/utils/markdown.js";
+
+const QUESTIONS = [
+  { question: "Who do you miss most?", hint: "Name one person." },
+  { question: "When is it worst?", hint: "" },
+];
+
+describe("renderAiJournalQuestions — Happy Path", () => {
+  it("renders heading, intro, then numbered Q/Hint/A groups (blank line between)", () => {
+    const body = renderAiJournalQuestions({
+      intro: "Writing can help.",
+      questions: QUESTIONS,
+      topic: "Loneliness",
+    });
+    expect(body).toBe(
+      [
+        "### Loneliness",
+        "",
+        "Writing can help.",
+        "",
+        "- Q1: Who do you miss most?",
+        "  - Hint: Name one person.",
+        "- A1:",
+        "",
+        "- Q2: When is it worst?",
+        "- A2:",
+      ].join("\n"),
+    );
+  });
+
+  it("omits empty hints and empty questions, renumbering the rest", () => {
+    const body = renderAiJournalQuestions({
+      intro: "",
+      topic: "Grief",
+      questions: [
+        { question: "  ", hint: "dropped" },
+        { question: "Kept?", hint: "" },
+      ],
+    });
+    expect(body).toBe("### Grief\n\n- Q1: Kept?\n- A1:");
+  });
+});
+
+describe("renderAiJournalQuestions — Edge Cases", () => {
+  it("falls back to the default topic heading for blank topics", () => {
+    expect(
+      renderAiJournalQuestions({ intro: "", questions: [], topic: "  " }),
+    ).toBe("### Random Topic");
+    expect(renderAiJournalQuestions({})).toBe("### Random Topic");
+  });
+
+  it("escapes model text so it cannot inject note structure", () => {
+    const body = renderAiJournalQuestions({
+      intro: "# Injected\nheading",
+      topic: "Topic *x*",
+      questions: [{ question: "# Hack\n- evil bullet", hint: "**bold**" }],
+    });
+    expect(body).toContain("### Topic \\*x\\*");
+    expect(body).toContain("- Q1: \\# Hack - evil bullet");
+    expect(body).not.toContain("\n# Injected");
+    expect(
+      body.split("\n").filter((line) => line.startsWith("#")),
+    ).toHaveLength(1);
+  });
+});
+
+describe("appendJournalFooter — Happy Path", () => {
+  it("preserves the original three footer lines and appends Model only when given", () => {
+    const withModel = appendJournalFooter("### Body", {
+      topic: "Loneliness",
+      numberOfQuestions: 5,
+      stamp: "Journaling_Questions_261211_143005",
+      model: "gemini-3.1-flash-lite",
+    });
+    expect(withModel).toBe(
+      [
+        "### Body",
+        "",
+        "> Topic: Loneliness.",
+        "> Number of Questions: 5.",
+        "> When: Journaling_Questions_261211_143005",
+        "> Model: gemini-3.1-flash-lite.",
+      ].join("\n"),
+    );
+
+    const withoutModel = appendJournalFooter("### Body", {
+      topic: "Loneliness",
+      numberOfQuestions: 5,
+      stamp: "Journaling_Questions_261211_143005",
+    });
+    expect(withoutModel).not.toContain("Model:");
+  });
+});
+
+describe("appendJournalFooter — Edge Cases / Regression", () => {
+  it("emits the stamp verbatim with unescaped underscores (regression)", () => {
+    const out = appendJournalFooter("body", {
+      topic: "X",
+      numberOfQuestions: 1,
+      stamp: "Journaling_Questions_261211_143005",
+    });
+    expect(out).toContain("> When: Journaling_Questions_261211_143005");
+    expect(out).not.toContain("\\_");
+  });
+
+  it("escapes the topic, trims the body, and defaults the topic", () => {
+    const out = appendJournalFooter("\n\nbody\n\n", {
+      topic: "Love & Loss",
+      numberOfQuestions: 3,
+      stamp: "S",
+    });
+    expect(out.startsWith("body\n")).toBe(true);
+    expect(out).toContain("> Topic: Love &amp; Loss.");
+    expect(
+      appendJournalFooter("b", { numberOfQuestions: 1, stamp: "S" }),
+    ).toContain("> Topic: Random Topic.");
+  });
+});
