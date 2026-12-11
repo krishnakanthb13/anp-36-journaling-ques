@@ -25,8 +25,8 @@ Suite breakdown (all passing):
   amplenote.test.js           17 tests -- API key handling, wrapper delegation/unavailable methods, alertFailure sanitization, setStatus safety, chunking, uuid validation, navigation false
   journalOptions.test.js       6 tests -- prompt shape (4 inputs, 31 topic options), positional + label-keyed answers, cancellation, custom override, error propagation
   journalReport.test.js       11 tests -- AI Report e2e (title/tag/footer/navigate/alerts), custom title, HTML stripping, cancel, missing key, prompt/generation/insert/navigation errors + rollback
-  aiJournalQuestions.test.js  11 tests -- AI Structured Report e2e (tagged JSON payload, rendering, slice-to-count, count clamp, Flash-Lite fallback label), cancel, missing key, invalid/empty JSON, rollback, navigation failure
-  journaling-ques.test.js      2 tests -- entry shape (exactly AI Report + AI Structured Report), flow wiring identity
+  aiJournalQuestions.test.js  11 tests -- AI Report with Hints e2e (tagged JSON payload, rendering, slice-to-count, count clamp, Flash-Lite fallback label), cancel, missing key, invalid/empty JSON, rollback, navigation failure
+  journaling-ques.test.js      2 tests -- entry shape (exactly AI Report + AI Report with Hints), flow wiring identity
 
 Regression coverage:
   - Security W1: legacy flow uses first-party REST only; no SDK/dynamic import (geminiPlain shape test)

@@ -6,16 +6,16 @@ describe("plugin entry — Happy Path", () => {
   it("registers exactly the two AI appOptions, both AI-named (regression: naming)", () => {
     expect(Object.keys(plugin.appOption)).toEqual([
       "AI Report",
-      "AI Structured Report",
+      "AI Report with Hints",
     ]);
   });
 
-  it("wires AI Report to the plain-text flow and AI Structured Report to the structured flow", () => {
+  it("wires AI Report to the plain-text flow and AI Report with Hints to the structured flow", () => {
     expect(plugin.appOption["AI Report"]).toBe(runJournalReport);
-    expect(plugin.appOption["AI Structured Report"]).toBe(
+    expect(plugin.appOption["AI Report with Hints"]).toBe(
       runAiJournalQuestions,
     );
     expect(typeof plugin.appOption["AI Report"]).toBe("function");
-    expect(typeof plugin.appOption["AI Structured Report"]).toBe("function");
+    expect(typeof plugin.appOption["AI Report with Hints"]).toBe("function");
   });
 });

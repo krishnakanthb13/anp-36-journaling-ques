@@ -26,8 +26,8 @@ Run: `node --experimental-vm-modules node_modules/jest/bin/jest.js anp-36-journa
 | `amplenote.test.js`      |    17 | `getApiKey`/`requireApiKey` (non-string settings regression), wrapper delegation + unavailable-method errors, `alertFailure` sanitization/caps, `setStatus` safety, surrogate-safe `splitContentChunks`, chunked inserts over the host limit, uuid validation, encoded navigation + `false`-navigation conversion |
 | `journalOptions.test.js` |     6 | Prompt shape (4 inputs incl. 31-option topic dropdown), positional + label-keyed answers, cancellation (null/empty), custom override + retired-model normalization, prompt-error propagation |
 | `journalReport.test.js`  |    11 | AI Report end-to-end (prompt → REST plain text → stripped body → topic-titled tagged note with footer → navigate → completed alert), custom-topic title, cancel, missing key, prompt/generation/empty/insert/navigation failures with rollback messaging |
-| `aiJournalQuestions.test.js` | 11 | AI Structured Report end-to-end (tagged JSON payload → structured render → slice-to-count → footer with model), count clamp, Flash-Lite fallback on 404 with footer label, cancel, missing key, invalid/empty JSON, insert rollback, navigation failure, status ordering |
-| `journaling-ques.test.js` |  2 | Entry shape: exactly `AI Report` + `AI Structured Report` (both AI-named regression), wiring identity to the two feature runners |
+| `aiJournalQuestions.test.js` | 11 | AI Report with Hints end-to-end (tagged JSON payload → structured render → slice-to-count → footer with model), count clamp, Flash-Lite fallback on 404 with footer label, cancel, missing key, invalid/empty JSON, insert rollback, navigation failure, status ordering |
+| `journaling-ques.test.js` |  2 | Entry shape: exactly `AI Report` + `AI Report with Hints` (both AI-named regression), wiring identity to the two feature runners |
 
 ## Regression Verification
 
@@ -41,7 +41,7 @@ Specific past fixes locked in by named regression tests:
 - **Chunk append loop (modularize-era bug):** `splitContentChunks` concatenates back to the exact input and never splits a surrogate pair.
 - **Empty prompt = cancellation:** empty array/object prompt results are treated as cancels, not blank answers; absurd question counts are clamped to 20 before reaching the prompt.
 - **Navigation result:** `app.navigate` resolving `false` surfaces as “saved, but could not be opened”, never as a completed run.
-- **Both-AI naming:** entry keys are exactly `AI Report` / `AI Structured Report` (the plain flow is AI-generated too).
+- **Both-AI naming:** entry keys are exactly `AI Report` / `AI Report with Hints` (the plain flow is AI-generated too).
 
 ## Notes
 
