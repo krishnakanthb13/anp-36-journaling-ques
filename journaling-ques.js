@@ -8,7 +8,7 @@
  * Both options are AI-generated; the names differ only in how the response is
  * obtained and rendered:
  * - "AI Report": the original plain-text flow — the model formats its own Markdown.
- * - "AI Structured Report": structured-output flow — Gemini returns JSON fields
+ * - "AI Report with Hints": structured-output flow — Gemini returns JSON fields
  *   and the Markdown (intro + question/hint/answer groups) is assembled deterministically.
  *
  * @author Krishna Kanth B
@@ -20,7 +20,7 @@ import { runJournalReport } from "./lib/features/journalReport.js";
 const plugin = {
   appOption: {
     "AI Report": runJournalReport,
-    "AI Structured Report": runAiJournalQuestions,
+    "AI Report with Hints": runAiJournalQuestions,
   },
 };
 
