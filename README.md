@@ -2,6 +2,8 @@
 
 Amplenote plugin (`anp-36-journaling-ques`) that generates journaling questions on a topic/situation you choose with Gemini, and writes them — with blank answer lines ready to fill in — into a new note tagged `-reports/-journal-ques`.
 
+📦 **Install:** [Amplenote Plugins](https://www.amplenote.com/plugins/Nv6YyLZrSJH9KHeJSEW4SwxN) · 🎬 **Video:** [YouTube walkthrough](https://youtu.be/7EepRDaRXWs)
+
 > Both actions are AI-generated and need a Gemini API key. **AI Report** keeps the original plain-text flow (the model formats its own Markdown). **AI Report with Hints** uses structured output: Gemini returns JSON fields and the plugin assembles the note itself, so the layout is identical across every model and each question carries a hint.
 >
 > **Security audit**: [SECURITY.md](SECURITY.md) · **Tests**: [test/journaling-ques.test.md](test/journaling-ques.test.md) · **Code**: [CODE_DOCUMENTATION.md](CODE_DOCUMENTATION.md) · **Design**: [DESIGN_PHILOSOPHY.md](DESIGN_PHILOSOPHY.md)
@@ -97,7 +99,7 @@ Generated notes are titled with the resolved topic, tagged `-reports/-journal-qu
 
 - **Entry point** `journaling-ques.js` is a thin orchestrator: it imports the two feature runners and exports the `appOption` object (`AI Report`, `AI Report with Hints`) only.
 - **`lib/constants.js`** — anp-30-mirrored Gemini model catalog, the 29-topic dropdown data, prompt builders, and the structured-output schema (`{ intro, questions: [{ question, hint }] }`).
-- **`lib/api/`** — the only modules besides the entry point that may touch `app.*` or the network: `amplenote.js` (settings key, prompt/alert, note create/insert/delete/navigate, chunked inserts), `gemini.js` (first-party REST client for `generativelanguage.googleapis.com/v1beta` with timeouts, retries, HTTPS/host-pinned redirect checks, and structured-field normalization), and `geminiPlain.js` (single-attempt plain-text transport used by **AI Report**). No third-party runtime dependencies; both flows call the REST API directly.
+- **`lib/api/`** — the only modules besides the entry point that may touch `app.*` or the network: `amplenote.js` (settings key, prompt/alert, note create/insert/delete/navigate, chunked inserts), `gemini.js` (first-party REST client for `generativelanguage.googleapis.com/v1beta` with timeouts, retries, `redirect: "error"` + HTTPS/host-pinned response checks so the API-key header is never re-sent off-host, and structured-field normalization), and `geminiPlain.js` (single-attempt plain-text transport used by **AI Report**). No third-party runtime dependencies; both flows call the REST API directly.
 - **`lib/features/`** — `journalReport.js` (AI Report) and `aiJournalQuestions.js` (AI Report with Hints) share `journalOptions.js` (prompt collection) and `reportNote.js` (transactional note save with rollback). Dangerous HTML (`<script>`, event handlers, `javascript:` URLs, …) is blocklist-stripped from legacy model Markdown before insert.
 - **`lib/utils/`** — pure helpers: `security.js` (sanitizing/escaping, dangerous-HTML blocklist, HTTPS guards), `coerce.js` (prompt-result and count parsing), `datetime.js` (footer stamp), `markdown.js` (deterministic note rendering + footer).
 - **Build**: from the repo root, `node esbuild.js 36` bundles the entry point and its `lib/` imports into `build/journaling-ques.compiled.js` (**41,946 bytes** at last build), wrapped as an IIFE that returns the plugin object for the Amplenote runtime. Copy that file's contents into the plugin note's JavaScript code block. This folder also has its own `package.json` (`npm test`, `npm run build`) mirroring the sibling plugins.
@@ -111,6 +113,8 @@ Generated notes are titled with the resolved topic, tagged `-reports/-journal-qu
 - [SECURITY.md](SECURITY.md) — security audit and remediation history.
 - [test/journaling-ques.test.md](test/journaling-ques.test.md) — test report (12 suites, 147 tests); raw output in `test/journaling-ques.test.log`.
 - [ds.md](ds.md) — code audit (bugs, edge cases, integrity, quality) and resolution status.
+- [RELEASE_NOTES.md](RELEASE_NOTES.md) — version history and release highlights.
+- [SOCIAL_MEDIA.md](SOCIAL_MEDIA.md) — announcement drafts per release; [youtube/PREP.md](youtube/PREP.md) — video packaging, TTS director prompt, and walkthrough script.
 
 ## Contributing & License
 

@@ -1,6 +1,6 @@
 {
   "name": "anp-36-journaling-ques",
-  "version": "0.0.1",
+  "version": "0.0.26",
   "description": "Journaling Questions - Amplenote plugin that generates journaling questions on a chosen topic/situation with Gemini.",
   "main": "journaling-ques.js",
   "type": "module",
