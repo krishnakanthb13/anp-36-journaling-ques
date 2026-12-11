@@ -168,178 +168,178 @@ var JOURNAL_TOPICS = [
     id: "self-reflection",
     category: "Self-Reflection",
     topic: "Self-Reflection",
-    situation: "Understanding your current thoughts, feelings, and patterns"
+    situation: "Thoughts, feelings and patterns now"
   },
   {
     id: "self-discovery",
     category: "Self-Reflection",
     topic: "Self-Discovery",
-    situation: "Exploring who you are and who you are becoming"
+    situation: "Who you are becoming"
   },
   {
     id: "values-beliefs",
     category: "Self-Reflection",
     topic: "Values & Beliefs",
-    situation: "What matters most to you and what you stand for"
+    situation: "What matters most to you"
   },
   {
     id: "past-memories",
     category: "Self-Reflection",
     topic: "Past Memories",
-    situation: "A formative memory or turning point from your past"
+    situation: "A turning point that shaped you"
   },
   {
     id: "life-chapters",
     category: "Self-Reflection",
     topic: "Life Chapters",
-    situation: "Looking back at a past chapter of your life and what it taught you"
+    situation: "Looking back, lessons learned"
   },
   // Emotions
   {
     id: "emotional-check-in",
     category: "Emotions",
     topic: "Emotional Check-In",
-    situation: "How you feel today, honestly, beneath the surface answer"
+    situation: "Beneath the surface answer"
   },
   {
     id: "loneliness",
     category: "Emotions",
     topic: "Loneliness",
-    situation: "Missing someone close or feeling disconnected from people"
+    situation: "Missing someone close"
   },
   {
     id: "anxiety-overthinking",
     category: "Emotions",
     topic: "Anxiety & Overthinking",
-    situation: "Worries looping in your mind, especially at night"
+    situation: "Worries looping at night"
   },
   {
     id: "grief-loss",
     category: "Emotions",
     topic: "Grief & Loss",
-    situation: "Loss, goodbye, or letting go of someone or something"
+    situation: "Saying goodbye, letting go"
   },
   {
     id: "anger-frustration",
     category: "Emotions",
     topic: "Anger & Frustration",
-    situation: "Someone or something that still irritates or hurts you"
+    situation: "Something that still stings"
   },
   {
     id: "joy-gratitude",
     category: "Emotions",
     topic: "Joy & Gratitude",
-    situation: "Good moments, small wins, and things you are thankful for"
+    situation: "Small wins worth noticing"
   },
   {
     id: "feeling-stuck",
     category: "Emotions",
     topic: "Feeling Stuck",
-    situation: "Low motivation, procrastination, or feeling unable to start"
+    situation: "Can't start or move forward"
   },
   {
     id: "stress-burnout",
     category: "Emotions",
     topic: "Stress & Burnout",
-    situation: "Feeling overwhelmed, exhausted, or needing rest"
+    situation: "Overwhelmed and needing rest"
   },
   // Relationships
   {
     id: "love-partner",
     category: "Relationships",
     topic: "Love & Relationship",
-    situation: "Your romantic relationship and how it is really going"
+    situation: "How things stand between you"
   },
   {
     id: "family-parents",
     category: "Relationships",
     topic: "Family & Parents",
-    situation: "Family ties, expectations, and your place in the family"
+    situation: "Ties and expectations at home"
   },
   {
     id: "friendship-connection",
     category: "Relationships",
     topic: "Friendship & Connection",
-    situation: "Friends, belonging, and feeling included or left out"
+    situation: "Belonging or being left out"
   },
   {
     id: "difficult-conversation",
     category: "Relationships",
     topic: "A Difficult Conversation",
-    situation: "A hurt, conflict, or something you need to say to someone"
+    situation: "Something you need to say"
   },
   {
     id: "boundaries",
     category: "Relationships",
     topic: "Boundaries",
-    situation: "Saying no, asking for help, and protecting your time and energy"
+    situation: "Saying no, asking for help"
   },
   // Life Situations
   {
     id: "work-career",
     category: "Life Situations",
     topic: "Work & Career",
-    situation: "Job stress, growth, a change, or a career choice"
+    situation: "Job stress, growth, or change"
   },
   {
     id: "money-finances",
     category: "Life Situations",
     topic: "Money & Finances",
-    situation: "Money worries, spending, saving, or a financial decision"
+    situation: "Spending, saving, or a purchase"
   },
   {
     id: "studies-learning",
     category: "Life Situations",
     topic: "Studies & Learning",
-    situation: "Exams, courses, or learning something new and hard"
+    situation: "Exams, courses, or the hard parts"
   },
   {
     id: "health-body",
     category: "Life Situations",
     topic: "Health & Body",
-    situation: "Sleep, energy, exercise, illness, or a health change"
+    situation: "Sleep, energy, or exercise"
   },
   {
     id: "habits-routine",
     category: "Life Situations",
     topic: "Habits & Routine",
-    situation: "Building a good habit or breaking a bad one"
+    situation: "Building good, breaking bad"
   },
   {
     id: "big-decision",
     category: "Life Situations",
     topic: "A Big Decision",
-    situation: "Facing a choice where both options matter to you"
+    situation: "Both options matter to you"
   },
   {
     id: "new-beginning",
     category: "Life Situations",
     topic: "A New Beginning",
-    situation: "Starting a new job, city, course, or phase of life"
+    situation: "First steps in a fresh phase"
   },
   {
     id: "ending-chapter",
     category: "Life Situations",
     topic: "An Ending",
-    situation: "Letting go of a phase, place, habit, or relationship"
+    situation: "Letting go, moving on"
   },
   {
     id: "future-goals",
     category: "Life Situations",
     topic: "Future Goals & Dreams",
-    situation: "Where you want to be in one to five years"
+    situation: "Where you want to be"
   },
   {
     id: "difficult-day",
     category: "Life Situations",
     topic: "A Difficult Day",
-    situation: "Coping after a rough day and finding what helped"
+    situation: "Coping when things went wrong"
   },
   {
     id: "day-review",
     category: "Life Situations",
     topic: "End-of-Day Review",
-    situation: "Reflecting on today before sleep: what happened, what you felt, what you learned"
+    situation: "Before sleep: happened, felt, learned"
   }
 ];
 var CUSTOM_TOPIC = "custom";
@@ -358,7 +358,7 @@ function buildTopicInputs() {
       options: [
         { label: DEFAULT_TOPIC, value: RANDOM_TOPIC },
         ...JOURNAL_TOPICS.map((entry) => ({
-          label: `${entry.category}: ${entry.topic} - ${entry.situation}`,
+          label: `${entry.topic} - ${entry.situation}`,
           value: entry.id
         })),
         { label: "Custom...", value: CUSTOM_TOPIC }
@@ -373,16 +373,27 @@ function buildTopicInputs() {
 }
 function resolveJournalTopic(selection, custom, random = Math.random) {
   const typed = sanitizeInline(custom, TOPIC_MAX_LENGTH);
-  if (typed) return { id: CUSTOM_TOPIC, topic: typed, situation: "" };
+  if (typed)
+    return { id: CUSTOM_TOPIC, topic: typed, category: "", situation: "" };
   const entry = JOURNAL_TOPICS.find((candidate) => candidate.id === selection);
   if (entry)
-    return { id: entry.id, topic: entry.topic, situation: entry.situation };
+    return {
+      id: entry.id,
+      topic: entry.topic,
+      category: entry.category,
+      situation: entry.situation
+    };
   const selected = sanitizeInline(selection, TOPIC_MAX_LENGTH);
   if (selected && selected !== CUSTOM_TOPIC && selected !== RANDOM_TOPIC) {
-    return { id: CUSTOM_TOPIC, topic: selected, situation: "" };
+    return { id: CUSTOM_TOPIC, topic: selected, category: "", situation: "" };
   }
   const picked = pickRandomJournalTopic(random);
-  return { id: picked.id, topic: picked.topic, situation: picked.situation };
+  return {
+    id: picked.id,
+    topic: picked.topic,
+    category: picked.category,
+    situation: picked.situation
+  };
 }
 function sanitizeForPrompt(value, maxLength) {
   return sanitizeInline(String(value ?? ""), maxLength).replace(/[<>]/g, "").trim();
@@ -902,16 +913,19 @@ function renderAiJournalQuestions({ intro, questions, topic }) {
   if (blocks.length) sections.push(blocks.join("\n\n"));
   return sections.join("\n\n");
 }
-function appendJournalFooter(body, { topic, numberOfQuestions, stamp, model }) {
+function appendJournalFooter(body, { topic, category, situation, numberOfQuestions, stamp, model }) {
   const subject = escapeMarkdownInline(trimText(topic) || DEFAULT_TOPIC);
-  const lines = [
-    "",
-    `> Topic: ${subject}.`,
+  const lines = ["", `> Topic: ${subject}.`];
+  if (trimText(category))
+    lines.push(`> Category: ${escapeMarkdownInline(trimText(category))}.`);
+  if (trimText(situation))
+    lines.push(`> Situation: ${escapeMarkdownInline(trimText(situation))}.`);
+  lines.push(
     `> Number of Questions: ${numberOfQuestions}.`,
     // The stamp is internally generated (`Journaling_Questions_YYMMDD_HHMMSS`), so it
     // is emitted verbatim, exactly as the original plugin wrote it.
     `> When: ${trimText(stamp)}`
-  ];
+  );
   if (trimText(model))
     lines.push(`> Model: ${escapeMarkdownInline(trimText(model))}.`);
   return `${trimText(body)}
@@ -1058,6 +1072,8 @@ async function runAiJournalQuestions(app) {
     }),
     {
       topic: options.topic.topic,
+      category: options.topic.category,
+      situation: options.topic.situation,
       numberOfQuestions: options.numberOfQuestions,
       stamp: buildJournalStamp(),
       model: modelLabel
@@ -1067,7 +1083,7 @@ async function runAiJournalQuestions(app) {
   const uuid = await saveReportNote(app, {
     title: options.topic.topic,
     markdown,
-    noun: "AI structured report"
+    noun: "AI report with hints"
   });
   setStatus(app, "");
   if (!uuid) return;
@@ -1076,7 +1092,7 @@ async function runAiJournalQuestions(app) {
   } catch (err) {
     await alertFailure(
       app,
-      "AI Structured Report saved, but the note could not be opened.",
+      "AI Report with Hints saved, but the note could not be opened.",
       err
     );
     return;
@@ -1116,6 +1132,8 @@ async function runJournalReport(app) {
   }
   const markdown = appendJournalFooter(stripDangerousHtml(body), {
     topic: options.topic.topic,
+    category: options.topic.category,
+    situation: options.topic.situation,
     numberOfQuestions: options.numberOfQuestions,
     stamp: buildJournalStamp()
   });
@@ -1142,7 +1160,7 @@ async function runJournalReport(app) {
 var plugin = {
   appOption: {
     "AI Report": runJournalReport,
-    "AI Structured Report": runAiJournalQuestions
+    "AI Report with Hints": runAiJournalQuestions
   }
 };
 var journaling_ques_default = plugin;

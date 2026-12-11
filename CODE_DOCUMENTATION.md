@@ -6,13 +6,13 @@ Journaling Questions is a single-entry Amplenote plugin with two AI flows behind
 
 ```
 appOption["AI Report"]            → runJournalReport          (plain-text flow)
-appOption["AI Structured Report"] → runAiJournalQuestions     (structured flow)
+appOption["AI Report with Hints"] → runAiJournalQuestions     (structured flow)
                                       │
         both: requireApiKey → collectJournalOptions (model + topic dropdown + custom + count)
                                       │
   AI Report:            buildPlainJournalPrompt ──► generatePlainText (REST, 1 attempt)
                                                    ──► stripDangerousHtml ──► footer ──► saveReportNote
-  AI Structured Report: buildStructuredJournalPrompt (tagged JSON)
+  AI Report with Hints: buildStructuredJournalPrompt (tagged JSON)
                                                    ──► generateStructuredFields (REST + JSON schema,
                                                        retry + Flash-Lite fallback chain)
                                                    ──► renderAiJournalQuestions ──► footer (+Model) ──► saveReportNote
@@ -26,12 +26,12 @@ Trust boundaries: the only outbound calls are `fetch` to `generativelanguage.goo
 ## 2. Component Specifications
 
 ### 2.1 `journaling-ques.js` (entry point)
-Thin orchestrator (<30 lines): imports the two feature runners and exports the plugin object with `appOption: { "AI Report", "AI Structured Report" }`. No logic lives here, so the bundle entry stays stable even as flows evolve.
+Thin orchestrator (<30 lines): imports the two feature runners and exports the plugin object with `appOption: { "AI Report", "AI Report with Hints" }`. No logic lives here, so the bundle entry stays stable even as flows evolve.
 
 ### 2.2 `lib/constants.js`
 Single source for configuration and prompt construction:
 - **Model catalog** mirrored from anp-30-quotes (5 selectable, 2 legacy hidden; default `gemini-3.1-flash-lite`), Flash-Lite fallback chain, retry/timeout/token budgets, caps (topic 120, question/hint 300, intro 800), and the shared 4-category `GEMINI_SAFETY_SETTINGS`.
-- **`JOURNAL_TOPICS`** — 29 `{ id, category, topic, situation }` entries (Self-Reflection 5, Emotions 8, Relationships 5, Life Situations 11). The dropdown label is `Category: Topic - Situation`; `resolveJournalTopic()` maps selection + optional custom text (custom wins, sanitized/capped) to a concrete `{ id, topic, situation }`, resolving Random/bare-Custom to a random concrete entry via injectable randomness.
+- **`JOURNAL_TOPICS`** — 29 `{ id, category, topic, situation }` entries (Self-Reflection 5, Emotions 8, Relationships 5, Life Situations 11). Dropdown labels are short `Topic - Situation` phrases (max 57 chars, no repeated topic/category words; categories are retained in the data for the note footer). `resolveJournalTopic()` maps selection + optional custom text (custom wins, sanitized/capped) to a concrete `{ id, topic, category, situation }`, resolving Random/bare-Custom to a random concrete entry via injectable randomness.
 - **Prompt builders:** `buildPlainJournalPrompt()` preserves the original plugin's wording/example shape (model formats its own Markdown; topic only). `buildStructuredJournalPrompt()` sends `{"topic","situation","numberOfQuestions"}` JSON inside a `<journal_request>` tag with a treat-as-data instruction and angle brackets stripped. Paired with `JOURNAL_QUESTIONS_SCHEMA` (`{ intro, questions: [{ question, hint }] }`) and `JOURNAL_QUESTIONS_FIELDS` (normalization types).
 - Alert texts (cancelled/started/completed, disclaimer prompt) are preserved verbatim from the original plugin.
 
@@ -47,12 +47,12 @@ Single-attempt plain-text transport for **AI Report**: delegates to `generateCon
 ### 2.6 `lib/features/`
 - `journalOptions.js` — shared prompt collection: model select (anp-30 catalog), topic dropdown + custom override, question count (parsed/clamped 1–20, default 5). Returns `null` on cancellation (including empty host answers).
 - `journalReport.js` — AI Report: plain prompt → REST text → `stripDangerousHtml()` blocklist → original footer (no Model line) → shared save.
-- `aiJournalQuestions.js` — AI Structured Report: tagged-JSON prompt → structured fields (user's model first, then Flash-Lite chain) → slice to requested count → deterministic render → footer with actual model (fallback annotated) → shared save. Status messages bracket generation/save and are always cleared.
+- `aiJournalQuestions.js` — AI Report with Hints: tagged-JSON prompt → structured fields (user's model first, then Flash-Lite chain) → slice to requested count → deterministic render → footer with actual model (fallback annotated) → shared save. Status messages bracket generation/save and are always cleared.
 - `reportNote.js` — transactional save shared by both flows: create → insert → on failure delete the just-created note and alert whether rollback succeeded. Existing notes are never touched.
 
 ### 2.7 `lib/utils/`
 - `security.js` — `sanitizeInline` (newline collapse, control/bidi/invisible stripping, code-point-safe truncation), `escapeMarkdownInline` (Markdown/HTML neutralization incl. block-starter escaping), `stripDangerousHtml` (heuristic blocklist: paired dangerous elements with contents, standalone dangerous tags, `on…` attributes, dangerous `href`/`src` and Markdown `javascript:`/`vbscript:` URLs; benign prose angle brackets pass through), HTTPS/redirect guards.
-- `markdown.js` — deterministic structured rendering (`### Topic`, intro, `- Qn:` / nested `- Hint:` / `- An:` groups matching the original Q/A shape) and the provenance footer (original 3 lines verbatim — stamp emitted unescaped — plus optional `Model:` line).
+- `markdown.js` — deterministic structured rendering (`### Topic`, intro, `- Qn:` / nested `- Hint:` / `- An:` groups matching the original Q/A shape) and the provenance footer (original `Topic:`/`Number of Questions:`/`When:` lines verbatim — stamp emitted unescaped — plus `Category:`/`Situation:` lines recording the full dropdown selection when a catalog topic was picked, and an optional `Model:` line for the with-hints flow).
 - `coerce.js` — `normalizePromptResult` (array / label-keyed / primitive host answers; empty = cancellation) and `parseNumberOfQuestions` (fallback + clamp).
 - `datetime.js` — local `YYMMDD_HHMMSS` stamp and the original `Journaling_Questions_…` footer stamp.
 
@@ -82,4 +82,4 @@ node --experimental-vm-modules node_modules/jest/bin/jest.js anp-36-journaling-q
 
 Coverage by module: constants (catalog, topics, resolvers, both prompt builders incl. injection stripping), security (sanitizers, blocklist, HTTPS guards), coerce, datetime, markdown (rendering/footer regressions), Gemini REST (request shape, error mapping, retry/fallback, structured normalization), plain transport, Amplenote wrappers (key handling, chunking, uuid guards, navigation), shared options, both feature flows end-to-end with mocked `app`/`fetch` (including rollback and fallback-label cases), and the entry point (exactly the two AI-named options). Known gaps: no real-timer timeout test and no live-network calls (all fetch traffic mocked).
 
-Build: `node esbuild.js 36` from the repo root produces the IIFE bundle at `build/journaling-ques.compiled.js` (37,705 bytes at last build). Format/lint from inside this folder (`prettier --write` at default width 80, `eslint` on entry + `lib/` + `test/`) — running Prettier from the repo root silently skips plugin files due to the root `.gitignore` (`/anp-*/`).
+Build: `node esbuild.js 36` from the repo root produces the IIFE bundle at `build/journaling-ques.compiled.js` (37,449 bytes at last build). Format/lint from inside this folder (`prettier --write` at default width 80, `eslint` on entry + `lib/` + `test/`) — running Prettier from the repo root silently skips plugin files due to the root `.gitignore` (`/anp-*/`).
