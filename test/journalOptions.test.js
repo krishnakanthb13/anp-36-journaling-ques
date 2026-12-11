@@ -87,6 +87,7 @@ describe("collectJournalOptions — Edge Cases", () => {
     expect(options.topic).toEqual({
       id: "custom",
       topic: "My garden",
+      category: "",
       situation: "",
     });
     expect(options.numberOfQuestions).toBe(5);

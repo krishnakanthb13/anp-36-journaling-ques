@@ -48,7 +48,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-describe("runAiJournalQuestions (AI Structured Report) — Happy Path", () => {
+describe("runAiJournalQuestions (AI Report with Hints) — Happy Path", () => {
   it("sends tagged JSON, renders intro + Q/Hint/A groups, writes footer with model, navigates", async () => {
     const fetchMock = mockFetchStructured();
     globalThis.fetch = fetchMock;
@@ -84,6 +84,9 @@ describe("runAiJournalQuestions (AI Structured Report) — Happy Path", () => {
       "- Q1: Who do you miss most?\n  - Hint: Name one person.\n- A1:",
     );
     expect(content).toContain("- Q3: What would help today?");
+    expect(content).toContain("> Topic: Loneliness.");
+    expect(content).toContain("> Category: Emotions.");
+    expect(content).toContain("> Situation: Missing someone close.");
     expect(content).toContain("> Model: gemini-3.8-flash.");
 
     expect(app.navigate).toHaveBeenCalledWith(
@@ -156,7 +159,7 @@ describe("runAiJournalQuestions (AI Structured Report) — Happy Path", () => {
   });
 });
 
-describe("runAiJournalQuestions (AI Structured Report) — Edge Cases", () => {
+describe("runAiJournalQuestions (AI Report with Hints) — Edge Cases", () => {
   it("alerts cancellation and sends nothing when cancelled", async () => {
     globalThis.fetch = mockFetchStructured();
     const app = createMockApp({ prompt: jest.fn().mockResolvedValue(null) });
@@ -178,7 +181,7 @@ describe("runAiJournalQuestions (AI Structured Report) — Edge Cases", () => {
   });
 });
 
-describe("runAiJournalQuestions (AI Structured Report) — Error Handling", () => {
+describe("runAiJournalQuestions (AI Report with Hints) — Error Handling", () => {
   it("reports a throwing prompt instead of rejecting", async () => {
     const app = createMockApp({
       prompt: jest.fn().mockRejectedValue(new Error("prompt exploded")),
@@ -240,7 +243,7 @@ describe("runAiJournalQuestions (AI Structured Report) — Error Handling", () =
     await runAiJournalQuestions(app);
     expect(app.insertNoteContent).toHaveBeenCalled();
     expect(app.alert.mock.calls.at(-1)[0]).toContain(
-      "AI Structured Report saved, but the note could not be opened.",
+      "AI Report with Hints saved, but the note could not be opened.",
     );
   });
 });

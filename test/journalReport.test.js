@@ -54,6 +54,8 @@ describe("runJournalReport (AI Report) — Happy Path", () => {
     const content = app.insertNoteContent.mock.calls[0][1];
     expect(content).toContain(PLAIN_BODY);
     expect(content).toContain("> Topic: Loneliness.");
+    expect(content).toContain("> Category: Emotions.");
+    expect(content).toContain("> Situation: Missing someone close.");
     expect(content).toContain("> Number of Questions: 5.");
     expect(content).toMatch(/> When: Journaling_Questions_\d{6}_\d{6}/);
     expect(content).not.toContain("> Model:");
@@ -93,6 +95,8 @@ describe("runJournalReport (AI Report) — Happy Path", () => {
     expect(app.insertNoteContent.mock.calls[0][1]).toContain(
       "> Number of Questions: 2.",
     );
+    // Custom topics have no catalog category/situation to record
+    expect(app.insertNoteContent.mock.calls[0][1]).not.toContain("> Category:");
   });
 
   it("strips dangerous HTML from model output before insert (regression: W2 blocklist)", async () => {

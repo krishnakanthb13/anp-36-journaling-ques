@@ -86,8 +86,12 @@ describe("JOURNAL_TOPICS / buildTopicInputs — Happy Path", () => {
     expect(select.options).toContainEqual(
       expect.objectContaining({
         value: "loneliness",
-        label: expect.stringContaining("Emotions: Loneliness - "),
+        label: "Loneliness - Missing someone close",
       }),
+    );
+    // Labels stay short: topic + brief situation, no category prefix (regression)
+    expect(Math.max(...select.options.map((o) => o.label.length))).toBeLessThan(
+      60,
     );
     expect(custom.type).toBe("text");
     expect(custom.label).toContain("overrides the dropdown");
@@ -115,6 +119,7 @@ describe("resolveJournalTopic — Edge Cases", () => {
     expect(resolveJournalTopic("loneliness", "  My own topic  ")).toEqual({
       id: CUSTOM_TOPIC,
       topic: "My own topic",
+      category: "",
       situation: "",
     });
   });

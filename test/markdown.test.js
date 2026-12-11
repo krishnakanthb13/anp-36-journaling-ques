@@ -68,9 +68,11 @@ describe("renderAiJournalQuestions — Edge Cases", () => {
 });
 
 describe("appendJournalFooter — Happy Path", () => {
-  it("preserves the original three footer lines and appends Model only when given", () => {
+  it("records the full selection (category + situation) and appends Model only when given", () => {
     const withModel = appendJournalFooter("### Body", {
       topic: "Loneliness",
+      category: "Emotions",
+      situation: "Missing someone close",
       numberOfQuestions: 5,
       stamp: "Journaling_Questions_261211_143005",
       model: "gemini-3.1-flash-lite",
@@ -80,6 +82,8 @@ describe("appendJournalFooter — Happy Path", () => {
         "### Body",
         "",
         "> Topic: Loneliness.",
+        "> Category: Emotions.",
+        "> Situation: Missing someone close.",
         "> Number of Questions: 5.",
         "> When: Journaling_Questions_261211_143005",
         "> Model: gemini-3.1-flash-lite.",
@@ -92,6 +96,8 @@ describe("appendJournalFooter — Happy Path", () => {
       stamp: "Journaling_Questions_261211_143005",
     });
     expect(withoutModel).not.toContain("Model:");
+    expect(withoutModel).not.toContain("Category:");
+    expect(withoutModel).not.toContain("Situation:");
   });
 });
 
