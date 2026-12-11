@@ -30,6 +30,7 @@ describe("generatePlainText — Happy Path", () => {
         apiKey: "k",
         model: "gemini-3.8-flash",
         prompt: "p",
+        maxOutputTokens: 999,
       }),
     ).resolves.toBe("### Loneliness\n- Q1: Who?\n- A1:");
 
@@ -41,6 +42,7 @@ describe("generatePlainText — Happy Path", () => {
     expect(sent.safetySettings).toHaveLength(4);
     expect(sent.generationConfig.responseSchema).toBeUndefined();
     expect(sent.generationConfig.responseMimeType).toBeUndefined();
+    expect(sent.generationConfig.maxOutputTokens).toBe(999);
   });
 });
 

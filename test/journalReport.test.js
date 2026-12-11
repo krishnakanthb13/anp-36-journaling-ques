@@ -58,7 +58,7 @@ describe("runJournalReport (AI Report) — Happy Path", () => {
     expect(content).toContain("> Situation: Missing someone close.");
     expect(content).toContain("> Number of Questions: 5.");
     expect(content).toMatch(/> When: Journaling_Questions_\d{6}_\d{6}/);
-    expect(content).not.toContain("> Model:");
+    expect(content).toContain("> Model: gemini-3.8-flash.");
 
     expect(app.navigate).toHaveBeenCalledWith(
       "https://www.amplenote.com/notes/note-uuid",
@@ -74,8 +74,9 @@ describe("runJournalReport (AI Report) — Happy Path", () => {
     const sent = JSON.parse(globalThis.fetch.mock.calls[0][1].body);
     expect(sent.generationConfig.responseMimeType).toBeUndefined();
     expect(sent.contents[0].parts[0].text).toContain(
-      "Questions to Journal on the Topic: Loneliness",
+      "Questions to Journal on the Topic: Loneliness (Missing someone close)",
     );
+    expect(sent.generationConfig.maxOutputTokens).toBe(2048);
   });
 
   it("uses the sanitized custom topic as the note title", async () => {

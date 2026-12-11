@@ -13,6 +13,7 @@ import {
   buildPlainJournalPrompt,
   buildStructuredJournalPrompt,
   buildTopicInputs,
+  journalOutputTokenBudget,
   normalizeModel,
   pickRandomJournalTopic,
   resolveJournalTopic,
@@ -184,6 +185,22 @@ describe("buildPlainJournalPrompt — Happy Path / Edge Cases", () => {
     ).toContain("[7]");
   });
 
+  it("appends the resolved situation so both flows generate from the same selection", () => {
+    const prompt = buildPlainJournalPrompt({
+      topic: "Loneliness",
+      situation: "Missing someone close",
+      numberOfQuestions: 5,
+    });
+    expect(prompt).toContain("Topic: Loneliness (Missing someone close).");
+    // Custom topics carry no situation: wording is exactly the original.
+    const custom = buildPlainJournalPrompt({
+      topic: "My garden",
+      situation: "",
+      numberOfQuestions: 5,
+    });
+    expect(custom).toContain("Topic: My garden.\nFinal out put");
+  });
+
   it("falls back to the default topic and strips angle brackets", () => {
     expect(
       buildPlainJournalPrompt({ topic: "", numberOfQuestions: 2 }),
@@ -253,5 +270,15 @@ describe("JOURNAL_QUESTIONS_SCHEMA / FIELDS — Happy Path", () => {
       questions: "question[]",
     });
     expect(DEFAULT_NUMBER_OF_QUESTIONS).toBe(5);
+  });
+});
+
+describe("journalOutputTokenBudget — Happy Path / Edge Cases", () => {
+  it("floors at the default budget and scales per question to the ceiling (shared by both flows)", () => {
+    expect(journalOutputTokenBudget(5)).toBe(2048);
+    expect(journalOutputTokenBudget(0)).toBe(2048);
+    expect(journalOutputTokenBudget(10)).toBe(2312); // 512 + 10*180
+    expect(journalOutputTokenBudget(20)).toBe(4096); // ceiling
+    expect(journalOutputTokenBudget(100)).toBe(4096);
   });
 });
